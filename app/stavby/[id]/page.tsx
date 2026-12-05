@@ -74,7 +74,7 @@ export default async function ProjectPage({
       {results ? (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">
-            Nalezeno: {results.length} {results.length === 1 ? "den" : "dní"}{" "}
+            Nalezeno: {results.length} {results.length === 1 ? "den" : results.length > 1 && results.length < 5 ? "dny" : "dní"}{" "}
             <Link href={base} className="text-sm font-normal text-slate-500 underline">
               zrušit hledání
             </Link>
