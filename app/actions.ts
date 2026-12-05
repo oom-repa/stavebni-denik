@@ -84,16 +84,24 @@ export async function saveRecord(projectId: string, date: string, data: RecordDa
   revalidatePath(`/stavby/${project.id}`);
 }
 
-/** Připraví nahrání fotek (už zmenšených v prohlížeči): zapíše je k záznamu a vrátí presigned URL. */
+/** Připraví nahrání fotek (už zmenšených v prohlížeči): vrátí klíče a presigned URL. Do DB zatím nic. */
 export async function preparePhotoUploads(projectId: string, date: string, count: number) {
-  const { user, project, record } = await openRecord(projectId, date);
+  const { user, project } = await openRecord(projectId, date);
   return Promise.all(
     Array.from({ length: Math.min(count, 20) }, async () => {
       const key = photoKey(user.id, project.id, date);
-      await db().insert(photos).values({ recordId: record.id, storagePath: key });
-      return uploadUrl(key);
+      return { key, url: await uploadUrl(key) };
     }),
   );
+}
+
+/** Zapíše k záznamu fotky, které se opravdu nahrály (klíče musí patřit k této stavbě a dni). */
+export async function confirmPhotoUploads(projectId: string, date: string, keys: string[]) {
+  const { user, project, record } = await openRecord(projectId, date);
+  const prefix = `${user.id}/${project.id}/${date}/`;
+  const valid = keys.filter((key) => key.startsWith(prefix)).slice(0, 20);
+  if (valid.length) await db().insert(photos).values(valid.map((key) => ({ recordId: record.id, storagePath: key })));
+  revalidatePath(`/stavby/${project.id}/den/${date}`);
 }
 
 export async function addAddendum(projectId: string, date: string, form: FormData) {

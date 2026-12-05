@@ -91,8 +91,21 @@ export async function buildDiaryPdf(
     w.text(`${f.label}: ${value ? (f.type === "date" ? formatDate(String(value)) : String(value)) : "–"}`, { size: 11 });
   }
 
+  // Fotky načteme předem. Chybějící v úložišti (nepovedené nahrání) se přeskočí, export kvůli ní nespadne.
+  const photoBytes = new Map<string, Uint8Array>();
+  await Promise.all(
+    diary.records
+      .flatMap((r) => r.photos)
+      .map((p) =>
+        readPhoto(p.storagePath).then(
+          (bytes) => photoBytes.set(p.storagePath, bytes),
+          (error) => console.error("Fotka chybí v úložišti", p.storagePath, error),
+        ),
+      ),
+  );
+
   // Záznamy chronologicky; přílohy se číslují v pořadí fotek
-  const attachments: { key: string; caption: string }[] = [];
+  const attachments: { bytes: Uint8Array; caption: string }[] = [];
   const dates = [...new Set([...diary.records.map((r) => r.date), ...diary.authority.map((a) => a.date)])].sort();
   w.newPage();
   w.text("Denní záznamy", { size: 16, bold: true });
@@ -123,10 +136,11 @@ export async function buildDiaryPdf(
         w.text(label, { bold: true });
         w.text(text, { indent: 10 });
       }
-      if (record.photos.length) {
+      const photos = record.photos.filter((p) => photoBytes.has(p.storagePath));
+      if (photos.length) {
         const first = attachments.length + 1;
-        record.photos.forEach((p, i) =>
-          attachments.push({ key: p.storagePath, caption: `Příloha ${first + i} – ${formatDate(date)}` }),
+        photos.forEach((p, i) =>
+          attachments.push({ bytes: photoBytes.get(p.storagePath)!, caption: `Příloha ${first + i} – ${formatDate(date)}` }),
         );
         w.text(`Fotodokumentace: přílohy ${first}–${attachments.length}`, { color: GREY });
       }
@@ -142,7 +156,7 @@ export async function buildDiaryPdf(
   }
 
   // Přílohy: dvě fotky na stránku
-  const images = await Promise.all(attachments.map((a) => readPhoto(a.key).then((bytes) => pdf.embedJpg(bytes))));
+  const images = await Promise.all(attachments.map((a) => pdf.embedJpg(a.bytes)));
   const slot = (A4[1] - 2 * MARGIN) / 2;
   images.forEach((image, i) => {
     if (i % 2 === 0) w.newPage();

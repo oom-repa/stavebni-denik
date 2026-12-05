@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { preparePhotoUploads } from "@/app/actions";
+import { confirmPhotoUploads, preparePhotoUploads } from "@/app/actions";
 
 /** Zmenší fotku z mobilu v prohlížeči (JPEG, max. 1600 px), ať jde rychle nahrát i na slabém signálu. */
 async function compress(file: File): Promise<Blob> {
@@ -26,16 +26,20 @@ export function PhotoUploader({ projectId, date }: { projectId: string; date: st
       setStatus(`Zmenšuji ${files.length} fotek…`);
       const blobs = await Promise.all(files.map(compress));
       setStatus("Nahrávám…");
-      const urls = await preparePhotoUploads(projectId, date, blobs.length);
-      await Promise.all(
-        urls.map((url, i) =>
+      const uploads = await preparePhotoUploads(projectId, date, blobs.length);
+      const results = await Promise.allSettled(
+        uploads.map(({ url }, i) =>
           fetch(url, { method: "PUT", body: blobs[i], headers: { "Content-Type": "image/jpeg" } }).then((r) => {
             if (!r.ok) throw new Error("Nahrání fotky se nepovedlo");
           }),
         ),
       );
-      setStatus("");
+      // K záznamu zapíšeme jen fotky, které jsou opravdu v úložišti.
+      const done = uploads.filter((_, i) => results[i].status === "fulfilled").map((u) => u.key);
+      if (done.length) await confirmPhotoUploads(projectId, date, done);
       router.refresh();
+      if (done.length < uploads.length) throw new Error(`Nepovedlo se nahrát ${uploads.length - done.length} z ${uploads.length} fotek`);
+      setStatus("");
     } catch (e) {
       setStatus(`Chyba: ${e instanceof Error ? e.message : e}`);
     }
