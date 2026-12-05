@@ -10,6 +10,7 @@ export async function GET() {
     const { rows } = await db().execute(sql`SELECT max(name) AS migration FROM _migrations`);
     return Response.json({ ok: true, migration: rows[0]?.migration ?? null, env });
   } catch (error) {
-    return Response.json({ ok: false, error: String(error), env }, { status: 500 });
+    console.error("health", error); // podrobnosti jen do logu, ven nic
+    return Response.json({ ok: false }, { status: 500 });
   }
 }

@@ -8,7 +8,10 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  async function submit(form: FormData) {
+  // onSubmit místo `action`: React po akci formulář vyprázdní a po špatném hesle by zmizel i e-mail.
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     setPending(true);
     setError("");
     const email = String(form.get("email"));
@@ -20,7 +23,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           ? await authClient.signUp.email({ email, password, name: String(form.get("name")) })
           : await authClient.signIn.email({ email, password });
       if (error) throw error;
-      window.location.href = "/";
+      window.location.replace("/");
     } catch (e) {
       const message = (e as { message?: string } | null)?.message ?? "";
       setError(message === "Invalid email or password" ? "Špatný e-mail nebo heslo" : message || "Nepovedlo se");
@@ -29,7 +32,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   }
 
   return (
-    <form action={submit} className="mx-auto mt-16 flex max-w-sm flex-col gap-3 px-4">
+    <form onSubmit={submit} className="mx-auto mt-16 flex max-w-sm flex-col gap-3 px-4">
       <h1 className="text-2xl font-bold">{mode === "sign-up" ? "Registrace" : "Přihlášení"}</h1>
       {mode === "sign-up" && <input name="name" placeholder="Jméno" required className="input" />}
       <input name="email" type="email" placeholder="E-mail" required className="input" />
