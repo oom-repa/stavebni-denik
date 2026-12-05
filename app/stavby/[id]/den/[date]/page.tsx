@@ -1,0 +1,120 @@
+import { asc, eq } from "drizzle-orm";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { addAddendum } from "@/app/actions";
+import { AddendumForm } from "@/components/addendum-form";
+import { PhotoGrid } from "@/components/photo-grid";
+import { PhotoUploader } from "@/components/photo-uploader";
+import { RecordEditor } from "@/components/record-editor";
+import { getAddenda, getPhotos, getRecord, getWorkers, ownedProject, toRecordData } from "@/lib/data";
+import { db } from "@/lib/db";
+import { addDays, EMPTY_RECORD, formatDate, isDate, weekdayName } from "@/lib/diary";
+import { templates } from "@/lib/schema";
+import { downloadUrl } from "@/lib/storage";
+
+export default async function DayPage({ params }: { params: Promise<{ id: string; date: string }> }) {
+  const { id, date } = await params;
+  const { user, project } = await ownedProject(id);
+  if (!isDate(date)) notFound();
+  const record = await getRecord(project.id, date);
+  const [workers, photoRows, addenda] = record
+    ? await Promise.all([getWorkers(record.id), getPhotos(record.id), getAddenda(record.id)])
+    : [[], [], []];
+  const photoUrls = await Promise.all(photoRows.map((p) => downloadUrl(p.storagePath)));
+  const closed = record?.status === "closed";
+  const base = `/stavby/${project.id}`;
+
+  return (
+    <div className="space-y-4">
+      <Link href={base} className="text-slate-600">
+        ← {project.name}
+      </Link>
+      <div className="flex items-center justify-between gap-2">
+        <Link href={`${base}/den/${addDays(date, -1)}`} className="btn" aria-label="Předchozí den">
+          ←
+        </Link>
+        <div className="text-center">
+          <h1 className="text-2xl font-bold">{formatDate(date)}</h1>
+          <p className="text-slate-500">{weekdayName(date)}</p>
+        </div>
+        <Link href={`${base}/den/${addDays(date, 1)}`} className="btn" aria-label="Další den">
+          →
+        </Link>
+      </div>
+
+      <p
+        data-testid="record-status"
+        className={`rounded-xl px-4 py-2 text-center font-semibold ${
+          closed ? "bg-slate-800 text-white" : record ? "bg-amber-300" : "bg-red-100 text-red-800"
+        }`}
+      >
+        {closed
+          ? `🔒 Uzavřeno ${record.closedAt!.toLocaleString("cs-CZ", { timeZone: "Europe/Prague" })} – jen dodatky`
+          : record
+            ? "✏️ Otevřený záznam"
+            : "Zatím nezapsáno"}
+      </p>
+
+      {closed ? (
+        <ClosedRecord data={toRecordData(record, workers)} />
+      ) : (
+        <RecordEditor
+          projectId={project.id}
+          date={date}
+          initial={record ? toRecordData(record, workers) : EMPTY_RECORD}
+          templates={await db()
+            .select({ id: templates.id, name: templates.name, payload: templates.payload })
+            .from(templates)
+            .where(eq(templates.userId, user.id))
+            .orderBy(asc(templates.name))}
+        />
+      )}
+
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Fotky ({photoUrls.length})</h2>
+        <PhotoGrid urls={photoUrls} />
+        {!closed && <PhotoUploader projectId={project.id} date={date} />}
+      </section>
+
+      {closed && (
+        <section className="card space-y-3">
+          <h2 className="font-semibold">Dodatky</h2>
+          {addenda.length === 0 && <p className="text-slate-500">Žádné dodatky.</p>}
+          {addenda.map((a) => (
+            <div key={a.id} className="border-l-4 border-amber-400 pl-3">
+              <p className="text-sm text-slate-500">{a.createdAt.toLocaleString("cs-CZ", { timeZone: "Europe/Prague" })}</p>
+              <p className="whitespace-pre-wrap">{a.text}</p>
+            </div>
+          ))}
+          <AddendumForm action={addAddendum.bind(null, project.id, date)} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function ClosedRecord({ data }: { data: ReturnType<typeof toRecordData> }) {
+  const rows: [string, string][] = [
+    ["Provedené práce", data.worksText],
+    ["Dodávky materiálu", data.materialsText],
+    ["Stroje a mechanizace", data.machinesText],
+    ["Zkoušky a kontroly", data.testsText],
+    ["Mimořádné události", data.incidentsText],
+  ];
+  return (
+    <section className="card space-y-3 bg-slate-50">
+      <p>
+        <b>Počasí:</b> {data.weather || "–"}, ráno {data.tempAm || "–"} °C, odpoledne {data.tempPm || "–"} °C
+      </p>
+      <p>
+        <b>Pracovníci:</b> {data.workers.map((w) => `${w.profession} ${w.count}×`).join(", ") || "–"}
+      </p>
+      {rows.map(([label, text]) => (
+        <div key={label}>
+          <h3 className="font-semibold">{label}</h3>
+          <p className="whitespace-pre-wrap text-slate-700">{text || "–"}</p>
+        </div>
+      ))}
+    </section>
+  );
+}

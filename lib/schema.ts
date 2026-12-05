@@ -1,0 +1,79 @@
+import { date, integer, jsonb, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { TemplatePayload } from "./diary.ts";
+
+// Zrcadlí migrations/*.sql – tabulky se zakládají migracemi, ne Drizzlem.
+
+export const projects = pgTable("projects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull(),
+  location: text("location").notNull(),
+  investor: text("investor").notNull(),
+  contractor: text("contractor").notNull(),
+  siteManager: text("site_manager").notNull(),
+  designer: text("designer").notNull(),
+  supervisor: text("supervisor").notNull(),
+  authorSupervisor: text("author_supervisor").notNull(),
+  safetyCoordinator: text("safety_coordinator").notNull(),
+  permitNumber: text("permit_number").notNull(),
+  permitDate: date("permit_date"),
+  handoverDate: date("handover_date"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const dailyRecords = pgTable("daily_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").notNull(),
+  date: date("date").notNull(),
+  weather: text("weather"),
+  tempAm: numeric("temp_am", { mode: "number" }),
+  tempPm: numeric("temp_pm", { mode: "number" }),
+  worksText: text("works_text").notNull(),
+  materialsText: text("materials_text").notNull(),
+  machinesText: text("machines_text").notNull(),
+  testsText: text("tests_text").notNull(),
+  incidentsText: text("incidents_text").notNull(),
+  status: text("status").$type<"open" | "closed">().notNull(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const recordWorkers = pgTable("record_workers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  recordId: uuid("record_id").notNull(),
+  profession: text("profession").notNull(),
+  count: integer("count").notNull(),
+});
+
+export const recordAddenda = pgTable("record_addenda", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  recordId: uuid("record_id").notNull(),
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const authorityRecords = pgTable("authority_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").notNull(),
+  date: date("date").notNull(),
+  role: text("role").notNull(),
+  person: text("person").notNull(),
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const photos = pgTable("photos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  recordId: uuid("record_id").notNull(),
+  storagePath: text("storage_path").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const templates = pgTable("templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull(),
+  payload: jsonb("payload").$type<TemplatePayload>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
