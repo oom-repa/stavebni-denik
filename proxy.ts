@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 export default function proxy(request: NextRequest) {
   return auth().middleware({
     loginUrl: "/auth/sign-in",
-    publicRoutes: ["/", "/api/health", "/manifest.webmanifest"],
+    publicRoutes: ["/", "/api/health", "/manifest.webmanifest", "/api/neon-auth-webhook"],
   })(request);
 }
 
