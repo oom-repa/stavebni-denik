@@ -35,8 +35,25 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     <form onSubmit={submit} className="mx-auto mt-16 flex max-w-sm flex-col gap-3 px-4">
       <h1 className="text-2xl font-bold">{mode === "sign-up" ? "Registrace" : "Přihlášení"}</h1>
       {mode === "sign-up" && <input name="name" placeholder="Jméno" required className="input" />}
-      <input name="email" type="email" placeholder="E-mail" required className="input" />
-      <input name="password" type="password" placeholder="Heslo (aspoň 8 znaků)" minLength={8} required className="input" />
+      {/* Při přihlášení type="text", aby prošlo i jméno „demo“ (na demo účet ho přeloží server). */}
+      <input
+        name="email"
+        type={mode === "sign-up" ? "email" : "text"}
+        inputMode="email"
+        autoCapitalize="none"
+        placeholder="E-mail"
+        required
+        className="input"
+      />
+      <input
+        name="password"
+        type="password"
+        placeholder={mode === "sign-up" ? "Heslo (aspoň 8 znaků)" : "Heslo"}
+        minLength={mode === "sign-up" ? 8 : undefined}
+        required
+        className="input"
+      />
+      {mode === "sign-in" && <p className="text-sm text-slate-500">Vyzkoušení: jméno demo, heslo demo</p>}
       {error && <p className="text-red-600">{error}</p>}
       <button disabled={pending} className="btn-primary">
         {mode === "sign-up" ? "Zaregistrovat" : "Přihlásit"}
