@@ -15,7 +15,7 @@ Elektronický stavební deník pro stavbyvedoucí (zákon 283/2021 Sb., vyhláš
 - `lib/diary.ts` – čistá logika (stavy dnů, data, předvyplnění), `lib/storage.ts` – Object Storage
 - `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu); `seed.sql` – fiktivní stavba s 5 dny pro `demo@stavebni-denik-demo.cz`
 
-Vyzkoušení: na přihlašovací stránce jméno `demo` a heslo `demo` – server je přeloží na demo účet `demo@stavebni-denik-demo.cz` s fiktivními daty (`lib/demo-account.ts`), jeho heslo je v env `DEMO_PASSWORD`.
+Vyzkoušení: na přihlašovací stránce jméno `demo` a heslo `demo` – server je přeloží na demo účet `demo@stavebni-denik-demo.cz` s fiktivními daty (`lib/demo-account.ts`), jeho heslo je v env `DEMO_PASSWORD`. Kdo ještě nemá žádnou stavbu, dostane po přihlášení ukázkovou stavbu s posledními 5 dny zápisů (`lib/demo-data.ts`).
 
 ## Spuštění
 

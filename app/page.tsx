@@ -2,6 +2,7 @@ import Link from "next/link";
 import { asc, eq, sql } from "drizzle-orm";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { ensureDemoData } from "@/lib/demo-data";
 import { formatDate } from "@/lib/diary";
 import { dailyRecords, projects } from "@/lib/schema";
 
@@ -26,6 +27,7 @@ export default async function Home() {
     );
   }
 
+  await ensureDemoData(user.id);
   const rows = await db()
     .select({
       id: projects.id,
