@@ -1,8 +1,56 @@
 # Stavební deník
 
-Elektronický stavební deník pro stavbyvedoucí (zákon 283/2021 Sb., vyhláška 131/2024 Sb., příloha 12): denní zápis z mobilu za 2 minuty se šablonami, kopií včerejška, diktátem a fotkami; uzavírání dnů s dodatky, záznamy oprávněných osob, kalendář děr, hledání a export do PDF. Zadání: https://trello.com/c/3Lu84IM6
+Elektronický stavební deník pro stavbyvedoucí (zákon 283/2021 Sb., vyhláška 131/2024 Sb., příloha 12): denní zápis z mobilu za 2 minuty se šablonami, kopií včerejška, diktátem a fotkami; uzavírání dnů s dodatky, záznamy oprávněných osob, kalendář děr, hledání a export do PDF.
 
 **Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, mobile-first PWA. Neon Postgres + Drizzle (jen query builder), Neon Auth (e-mail + heslo), Neon Object Storage (fotky, privátní bucket, presigned URL). Diktát přes Web Speech API prohlížeče (cs-CZ). PDF přes `pdf-lib` na serveru. Hosting Vercel (`fra1`).
+
+## Kontext
+
+Co appka řeší a proč. Tahle sekce je zadání pro vývojáře a coding agenty; zbytek README popisuje, co je hotové a jak to spustit.
+
+### Problém
+Stavební deník je povinný u staveb vyžadujících povolení a zapisuje se denně. Stavbyvedoucí ho vede ručně nebo ve složitých a drahých systémech.
+
+### Pro koho
+Stavbyvedoucí, který zapisuje z mobilu přímo na stavbě. Platit má firma; cena má být tak nízká, aby si ji stavbyvedoucí zaplatil i sám bez schvalování.
+
+### Co má appka dělat
+- Záměrně jednoduchý produkt: formuláře, výběry a volný text, ale výborné ovládání a spolehlivost.
+- Stavby s identifikačním listem podle stavebního zákona (283/2021 Sb.) a vyhlášky o dokumentaci staveb (131/2024 Sb., příloha 12): stavba, stavebník, zhotovitel, stavbyvedoucí, projektant, dozory, koordinátor BOZP, povolení, převzetí staveniště.
+- Denní záznam, jeden na den a stavbu: počasí a teploty, pracovníci podle profesí, provedené práce (s diktováním), dodávky materiálu, stroje, zkoušky a kontroly, mimořádné události, fotky.
+- Koncept se ukládá v telefonu; výpadek signálu nesmí zápis zahodit.
+- Šablony záznamu a tlačítko „zkopírovat včerejšek“.
+- Uzavření dne: záznam už nejde měnit, lze přidat jen datovaný dodatek.
+- Záznamy oprávněných osob (technický dozor, autorský dozor, koordinátor BOZP, stavební úřad); v této verzi je zapisuje stavbyvedoucí.
+- Přehled dnů se stavem, kalendář se zvýrazněnými nezapsanými pracovními dny, hledání v záznamech.
+- Export deníku nebo období do tiskového PDF včetně identifikačního listu a fotek.
+
+### Co záměrně není v rozsahu
+- Kvalifikovaný elektronický podpis, dlouhodobá archivace podle zákona, AI kontrola nebo generování textu, plná práce offline, platby a tarify, sdílení mezi firmami, napojení na počasí.
+
+### Hotovo, když
+1. Založím stavbu s identifikačním listem a zapíšu den včetně diktování a tří fotek z mobilu.
+2. Nový den předvyplním šablonou nebo kopií včerejška.
+3. Uzavřený den nejde upravit, jen doplnit dodatkem.
+4. Vyexportuju PDF deníku za měsíc včetně fotek a identifikačního listu.
+
+### Kde je potenciál a co má prototyp ověřit
+- Trh existuje díky zákonné povinnosti, ale je obsazený: konkurence má bezplatné verze, diktování, kvalifikovaný podpis i distribuci přes stavebniny.
+- Bez kvalifikovaného podpisu není deník pro povinné stavby plnohodnotný. To je skutečná bariéra, ne formulář.
+- Možná nika: svépomocní stavebníci a drobní řemeslníci bez povinnosti podpisu, jednoduchá appka za nízkou roční cenu.
+- Širší myšlenka: první z řady povinných deníků (kniha jízd, BOZP a další), kde zavedený nástroj není.
+- Ověřit: zvládne stavbyvedoucí zápis za dvě minuty? Obstojí export při kontrole? Je v ovládání konkurence díra, která stojí za stavbu?
+
+### Rizika a hranice
+- Výpadek nebo ztráta dat je u deníku velký problém; spolehlivost a zálohy mají přednost před funkcemi.
+- Předpisy se mění (přechodné období pro starou vyhlášku trvá do poloviny roku 2027), údržba je průběžná.
+- Provoz musí být levný, bez těžkých závislostí a placených služeb.
+
+### Zásady pro prototyp
+- Řeší se hlavní průchod, ne okrajové stavy. Appka má vypadat jako hotový produkt, uvnitř zůstat jednoduchá.
+- Nemusí být v produkční kvalitě, ale musí jít snadno hlásit a rychle opravovat chyby.
+- Rozhoduje, jestli prototyp ukáže podnikatelský potenciál nápadu.
+- Repo je veřejné: žádná tajemství, v seedu jen vymyšlená data.
 
 ## Struktura
 
