@@ -3,23 +3,32 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addAddendum } from "@/app/actions";
 import { AddendumForm } from "@/components/addendum-form";
+import { CloseDayQuestion } from "@/components/feedback";
 import { PhotoGrid } from "@/components/photo-grid";
 import { PhotoUploader } from "@/components/photo-uploader";
 import { RecordEditor } from "@/components/record-editor";
-import { getAddenda, getPhotos, getRecord, getWorkers, ownedProject, toRecordData } from "@/lib/data";
+import { getAddenda, getCloseDayAnswer, getPhotos, getRecord, getWorkers, ownedProject, toRecordData } from "@/lib/data";
 import { db } from "@/lib/db";
 import { addDays, EMPTY_RECORD, formatDate, isDate, weekdayName } from "@/lib/diary";
+import { formatDuration } from "@/lib/feedback";
 import { templates } from "@/lib/schema";
 import { downloadUrl } from "@/lib/storage";
 
-export default async function DayPage({ params }: { params: Promise<{ id: string; date: string }> }) {
+export default async function DayPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string; date: string }>;
+  searchParams: Promise<{ uzavreno?: string }>;
+}) {
   const { id, date } = await params;
+  const justClosed = (await searchParams).uzavreno === "1";
   const { user, project } = await ownedProject(id);
   if (!isDate(date)) notFound();
   const record = await getRecord(project.id, date);
-  const [workers, photoRows, addenda] = record
-    ? await Promise.all([getWorkers(record.id), getPhotos(record.id), getAddenda(record.id)])
-    : [[], [], []];
+  const [workers, photoRows, addenda, answer] = record
+    ? await Promise.all([getWorkers(record.id), getPhotos(record.id), getAddenda(record.id), getCloseDayAnswer(record.id)])
+    : [[], [], [], null];
   const photoUrls = await Promise.all(photoRows.map((p) => downloadUrl(p.storagePath)));
   const closed = record?.status === "closed";
   const base = `/stavby/${project.id}`;
@@ -55,8 +64,10 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
             : "Zatím nezapsáno"}
       </p>
 
+      {closed && justClosed && !answer && <CloseDayQuestion recordId={record.id} entrySeconds={record.entrySeconds} />}
+
       {closed ? (
-        <ClosedRecord data={toRecordData(record, workers)} />
+        <ClosedRecord data={toRecordData(record, workers)} entrySeconds={record.entrySeconds} answer={answer} />
       ) : (
         <RecordEditor
           projectId={project.id}
@@ -93,7 +104,15 @@ export default async function DayPage({ params }: { params: Promise<{ id: string
   );
 }
 
-function ClosedRecord({ data }: { data: ReturnType<typeof toRecordData> }) {
+function ClosedRecord({
+  data,
+  entrySeconds,
+  answer,
+}: {
+  data: ReturnType<typeof toRecordData>;
+  entrySeconds: number | null;
+  answer: { thumbsUp: boolean | null; text: string | null } | null;
+}) {
   const rows: [string, string][] = [
     ["Provedené práce", data.worksText],
     ["Dodávky materiálu", data.materialsText],
@@ -115,6 +134,17 @@ function ClosedRecord({ data }: { data: ReturnType<typeof toRecordData> }) {
           <p className="whitespace-pre-wrap text-slate-700">{text || "–"}</p>
         </div>
       ))}
+      {(entrySeconds != null || answer) && (
+        <p data-testid="entry-time" className="border-t border-slate-200 pt-3 text-sm text-slate-500">
+          {entrySeconds != null && <>⏱ Zápis trval {formatDuration(entrySeconds)}. </>}
+          {answer && (
+            <>
+              Hodnocení stavbyvedoucího: {answer.thumbsUp === true ? "👍" : answer.thumbsUp === false ? "👎" : ""}{" "}
+              {answer.text}
+            </>
+          )}
+        </p>
+      )}
     </section>
   );
 }

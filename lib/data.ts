@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { RecordData } from "@/lib/diary";
-import { authorityRecords, dailyRecords, photos, projects, recordAddenda, recordWorkers } from "@/lib/schema";
+import { QUESTIONS } from "@/lib/feedback";
+import { authorityRecords, dailyRecords, feedback, photos, projects, recordAddenda, recordWorkers } from "@/lib/schema";
 
 // Čtení dat. Vše jde přes ownedProject(): cizí nebo neexistující stavba = 404.
 
@@ -43,6 +44,17 @@ export async function getPhotos(recordId: string) {
 
 export async function getAddenda(recordId: string) {
   return db().select().from(recordAddenda).where(eq(recordAddenda.recordId, recordId)).orderBy(asc(recordAddenda.createdAt));
+}
+
+/** Poslední odpověď na otázku po uzavření dne (palec a věta), nebo null. */
+export async function getCloseDayAnswer(recordId: string) {
+  const [row] = await db()
+    .select({ thumbsUp: feedback.thumbsUp, text: feedback.text })
+    .from(feedback)
+    .where(and(eq(feedback.recordId, recordId), eq(feedback.questionId, QUESTIONS.closeDay.id)))
+    .orderBy(desc(feedback.createdAt))
+    .limit(1);
+  return row ?? null;
 }
 
 /** Převede uložený záznam do tvaru formuláře. */

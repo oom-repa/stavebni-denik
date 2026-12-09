@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { deleteTemplate, previousDay, saveRecord, saveTemplate } from "@/app/actions";
 import { DictateButton } from "@/components/dictate-button";
 import {
@@ -27,6 +27,8 @@ const TEXT_FIELDS: { key: TextField; label: string; placeholder: string }[] = [
 
 // Koncept se ukládá do localStorage při každé změně, ať výpadek signálu nezahodí rozepsaný zápis.
 const draftKey = (projectId: string, date: string) => `denik:${projectId}:${date}`;
+// Začátek zápisu (otevření editoru v této návštěvě) – pro měření doby zápisu do uzavření dne.
+const startKey = (projectId: string, date: string) => `denik-start:${projectId}:${date}`;
 const subscribe = (onChange: () => void) => {
   window.addEventListener("storage", onChange);
   return () => window.removeEventListener("storage", onChange);
@@ -52,6 +54,11 @@ export function RecordEditor({
   const [busy, setBusy] = useState(false);
   const draft = useSyncExternalStore(subscribe, () => localStorage.getItem(key), () => null);
   const showDraft = !touched && draft !== null && draft !== JSON.stringify(initial);
+
+  useEffect(() => {
+    const k = startKey(projectId, date);
+    if (!sessionStorage.getItem(k)) sessionStorage.setItem(k, String(Date.now()));
+  }, [projectId, date]);
 
   function update(next: RecordData) {
     setData(next);
@@ -92,11 +99,18 @@ export function RecordEditor({
     if (close && !window.confirm("Uzavřít den? Záznam už nepůjde upravit, jen doplnit dodatkem.")) return;
     setBusy(true);
     try {
-      await saveRecord(projectId, date, data, close);
+      const started = Number(sessionStorage.getItem(startKey(projectId, date)));
+      const entrySeconds = close && started ? (Date.now() - started) / 1000 : undefined;
+      await saveRecord(projectId, date, data, close, entrySeconds);
       localStorage.removeItem(key);
       setTouched(false);
       setMessage(close ? "Den uzavřen." : "Uloženo ✓");
-      router.refresh();
+      if (close) {
+        sessionStorage.removeItem(startKey(projectId, date));
+        router.replace(`/stavby/${projectId}/den/${date}?uzavreno=1`); // ukáže otázku po uzavření dne
+      } else {
+        router.refresh();
+      }
     } catch {
       setMessage("⚠️ Neuloženo (bez signálu?). Koncept zůstává v telefonu – zkuste to znovu.");
     } finally {
