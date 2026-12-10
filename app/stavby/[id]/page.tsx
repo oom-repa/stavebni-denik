@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ExportForm } from "@/components/feedback";
 import { ownedProject, recordStatuses, searchRecords } from "@/lib/data";
 import {
   addMonths,
@@ -156,17 +157,7 @@ export default async function ProjectPage({
 
       <section className="card space-y-3">
         <h2 className="text-lg font-semibold">Export do PDF</h2>
-        <form action={`/api/stavby/${project.id}/export`} method="get" className="grid grid-cols-2 gap-3">
-          <label>
-            <span className="label">Od</span>
-            <input type="date" name="od" defaultValue={days[0]} className="input" />
-          </label>
-          <label>
-            <span className="label">Do</span>
-            <input type="date" name="do" defaultValue={days[days.length - 1]} className="input" />
-          </label>
-          <button className="btn-dark col-span-2">📄 Stáhnout PDF deníku</button>
-        </form>
+        <ExportForm action={`/api/stavby/${project.id}/export`} from={days[0]} to={days[days.length - 1]} />
         <p className="text-sm text-slate-500">Identifikační list, záznamy chronologicky, záznamy oprávněných osob a fotky jako přílohy.</p>
       </section>
     </div>

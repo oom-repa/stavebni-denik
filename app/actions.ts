@@ -59,7 +59,8 @@ async function openRecord(projectId: string, date: string) {
   return { user, project, record };
 }
 
-export async function saveRecord(projectId: string, date: string, data: RecordData, close = false) {
+/** Uloží záznam; při uzavření dne zapíše i změřenou dobu zápisu (sekundy od otevření editoru). */
+export async function saveRecord(projectId: string, date: string, data: RecordData, close = false, entrySeconds?: number) {
   const { project, record } = await openRecord(projectId, date);
   await db().transaction(async (tx) => {
     await tx
@@ -74,7 +75,14 @@ export async function saveRecord(projectId: string, date: string, data: RecordDa
         testsText: data.testsText.trim(),
         incidentsText: data.incidentsText.trim(),
         updatedAt: new Date(),
-        ...(close ? { status: "closed" as const, closedAt: new Date() } : {}),
+        ...(close
+          ? {
+              status: "closed" as const,
+              closedAt: new Date(),
+              entrySeconds:
+                Number.isFinite(entrySeconds) && entrySeconds! >= 0 ? Math.min(Math.round(entrySeconds!), 86_400) : null,
+            }
+          : {}),
       })
       .where(eq(dailyRecords.id, record.id));
     await tx.delete(recordWorkers).where(eq(recordWorkers.recordId, record.id));

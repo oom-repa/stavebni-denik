@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { FeedbackButton } from "@/components/feedback";
 import { SignOutButton } from "@/components/sign-out-button";
 import { currentUser } from "@/lib/auth";
 import "./globals.css";
@@ -23,16 +24,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="text-lg font-bold">
               🏗️ Stavební deník
             </Link>
-            {user ? (
-              <span className="ml-auto flex items-center gap-4 text-sm text-slate-300">
-                <span className="hidden sm:inline">{user.email}</span>
-                <SignOutButton />
-              </span>
-            ) : (
-              <Link href="/auth/sign-in" className="ml-auto">
-                Přihlásit
-              </Link>
-            )}
+            <span className="ml-auto flex items-center gap-4 text-sm text-slate-300">
+              <FeedbackButton />
+              {user ? (
+                <>
+                  <span className="hidden sm:inline">{user.email}</span>
+                  <SignOutButton />
+                </>
+              ) : (
+                <Link href="/auth/sign-in" className="text-base text-white">
+                  Přihlásit
+                </Link>
+              )}
+            </span>
           </nav>
         </header>
         <main className="mx-auto max-w-3xl px-4 py-5">{children}</main>

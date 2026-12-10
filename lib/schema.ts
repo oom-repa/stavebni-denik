@@ -1,4 +1,4 @@
-import { date, integer, jsonb, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, integer, jsonb, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { TemplatePayload } from "./diary.ts";
 
 // Zrcadlí migrations/*.sql – tabulky se zakládají migracemi, ne Drizzlem.
@@ -35,6 +35,8 @@ export const dailyRecords = pgTable("daily_records", {
   incidentsText: text("incidents_text").notNull(),
   status: text("status").$type<"open" | "closed">().notNull(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
+  /** Doba zápisu v sekundách (otevření editoru → uzavření dne). */
+  entrySeconds: integer("entry_seconds"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -76,4 +78,22 @@ export const templates = pgTable("templates", {
   name: text("name").notNull(),
   payload: jsonb("payload").$type<TemplatePayload>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const feedback = pgTable("feedback", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  kind: text("kind").$type<"chyba" | "napad" | "dojem" | "otazka">().notNull(),
+  text: text("text"),
+  who: text("who"),
+  questionId: text("question_id"),
+  question: text("question"),
+  thumbsUp: boolean("thumbs_up"),
+  recordId: uuid("record_id"),
+  userId: text("user_id"),
+  userEmail: text("user_email"),
+  userRole: text("user_role"),
+  od: text("od"),
+  context: jsonb("context").$type<Record<string, string>>().notNull(),
+  githubIssueUrl: text("github_issue_url"),
 });
