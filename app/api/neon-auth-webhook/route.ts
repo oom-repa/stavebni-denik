@@ -1,7 +1,8 @@
 import { isEmailAllowed } from "@/lib/allowed-emails";
+import { hasOpenInvite } from "@/lib/invites";
 import { verifyWebhook } from "@/lib/neon-auth-webhook";
 
-// Blokující webhook Neon Auth (user.before_create): skutečná kontrola ALLOWED_EMAILS,
+// Blokující webhook Neon Auth (user.before_create): skutečná kontrola ALLOWED_EMAILS (a pozvánek do deníku),
 // protože Neon Auth má veřejnou adresu a kontrolu v app/api/auth jde obejít.
 export async function POST(request: Request) {
   const rawBody = await request.text();
@@ -15,7 +16,8 @@ export async function POST(request: Request) {
 
   if (event.event_type !== "user.before_create") return Response.json({});
 
-  if (isEmailAllowed(String(event.user?.email ?? ""), process.env.ALLOWED_EMAILS)) {
+  const email = String(event.user?.email ?? "");
+  if (isEmailAllowed(email, process.env.ALLOWED_EMAILS) || (await hasOpenInvite(email))) {
     return Response.json({ allowed: true });
   }
   return Response.json({

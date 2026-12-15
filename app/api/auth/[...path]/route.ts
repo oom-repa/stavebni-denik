@@ -1,6 +1,7 @@
 import { isEmailAllowed } from "@/lib/allowed-emails";
 import { auth } from "@/lib/auth";
 import { resolveDemoLogin } from "@/lib/demo-account";
+import { hasOpenInvite } from "@/lib/invites";
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -9,11 +10,12 @@ export function GET(request: Request, context: Context) {
 }
 
 export async function POST(request: Request, context: Context) {
-  // Registrace jen pro e-maily z env ALLOWED_EMAILS; přihlášení existujících účtů beze změny.
+  // Registrace jen pro e-maily z env ALLOWED_EMAILS a pozvané do deníku; přihlášení existujících účtů beze změny.
   const { path } = await context.params;
   if (path.join("/").endsWith("sign-up/email")) {
     const body = await request.clone().json().catch(() => ({}));
-    if (!isEmailAllowed(String(body.email ?? ""), process.env.ALLOWED_EMAILS)) {
+    const email = String(body.email ?? "");
+    if (!isEmailAllowed(email, process.env.ALLOWED_EMAILS) && !(await hasOpenInvite(email))) {
       return Response.json({ message: "Registrace je jen pro pozvané" }, { status: 403 });
     }
   }

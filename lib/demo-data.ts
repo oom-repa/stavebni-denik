@@ -8,7 +8,8 @@ import { db } from "@/lib/db";
 export async function ensureDemoData(userId: string) {
   await db().transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"demo:" + userId}))`);
-    const existing = await tx.execute(sql`SELECT 1 FROM projects WHERE user_id = ${userId} LIMIT 1`);
+    const existing = await tx.execute(sql`SELECT 1 FROM projects WHERE user_id = ${userId}
+      UNION ALL SELECT 1 FROM project_members WHERE user_id = ${userId} LIMIT 1`);
     if (existing.rows.length > 0) return;
 
     const project = await tx.execute<{ id: string }>(sql`

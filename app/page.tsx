@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, or, sql } from "drizzle-orm";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ensureDemoData } from "@/lib/demo-data";
 import { formatDate } from "@/lib/diary";
 import { diaryType } from "@/lib/diary-types";
-import { dailyRecords, projects } from "@/lib/schema";
+import { dailyRecords, projectMembers, projects } from "@/lib/schema";
 
 export default async function Home() {
   const user = await currentUser();
@@ -37,10 +37,18 @@ export default async function Home() {
       location: projects.location,
       diaryType: projects.diaryType,
       lastDate: sql<string | null>`max(${dailyRecords.date})::text`,
+      // Role pozvané osoby; u vlastních deníků null.
+      memberRole: sql<string | null>`(SELECT ${projectMembers.role} FROM ${projectMembers}
+        WHERE ${projectMembers.projectId} = ${projects.id} AND ${projectMembers.userId} = ${user.id})`,
     })
     .from(projects)
     .leftJoin(dailyRecords, eq(dailyRecords.projectId, projects.id))
-    .where(eq(projects.userId, user.id))
+    .where(
+      or(
+        eq(projects.userId, user.id),
+        sql`EXISTS (SELECT 1 FROM ${projectMembers} WHERE ${projectMembers.projectId} = ${projects.id} AND ${projectMembers.userId} = ${user.id})`,
+      ),
+    )
     .groupBy(projects.id)
     .orderBy(asc(projects.name));
 
@@ -59,7 +67,10 @@ export default async function Home() {
             <Link href={`/stavby/${p.id}`} className="card block hover:border-amber-400">
               <div className="text-lg font-semibold">{p.name}</div>
               <div className="text-slate-600">{p.location}</div>
-              <div className="text-sm text-slate-500">{diaryType(p.diaryType).name}</div>
+              <div className="text-sm text-slate-500">
+                {diaryType(p.diaryType).name}
+                {p.memberRole && <> · jste pozvaní jako {p.memberRole}</>}
+              </div>
               <div className="text-sm text-slate-500">
                 {p.lastDate ? `Poslední zápis ${formatDate(p.lastDate)}` : "Bez zápisu"}
               </div>

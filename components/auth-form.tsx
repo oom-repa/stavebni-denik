@@ -4,6 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
+/** Kam po přihlášení: ?next=/cesta (jen cesty v appce, např. pozvánka), jinak úvod. */
+function nextPath() {
+  const next = new URLSearchParams(window.location.search).get("next") ?? "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+}
+
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -23,7 +29,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           ? await authClient.signUp.email({ email, password, name: String(form.get("name")) })
           : await authClient.signIn.email({ email, password });
       if (error) throw error;
-      window.location.replace("/");
+      window.location.replace(nextPath());
     } catch (e) {
       const message = (e as { message?: string } | null)?.message ?? "";
       setError(message === "Invalid email or password" ? "Špatný e-mail nebo heslo" : message || "Nepovedlo se");

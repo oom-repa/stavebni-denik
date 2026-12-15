@@ -1,4 +1,4 @@
-import { diaryForExport, ownedProject } from "@/lib/data";
+import { diaryForExport, projectAccess } from "@/lib/data";
 import { isDate, monthDays, today } from "@/lib/diary";
 import { buildDiaryPdf } from "@/lib/pdf";
 import { readObject } from "@/lib/storage";
@@ -8,7 +8,7 @@ export const maxDuration = 300;
 
 /** GET /api/stavby/:id/export?od=YYYY-MM-DD&do=YYYY-MM-DD → PDF deníku za období. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { project } = await ownedProject((await params).id);
+  const { project } = await projectAccess((await params).id);
   const url = new URL(request.url);
   const month = monthDays(today().slice(0, 7));
   const from = isDate(url.searchParams.get("od") ?? "") ? url.searchParams.get("od")! : month[0];

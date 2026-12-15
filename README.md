@@ -21,7 +21,7 @@ Stavbyvedoucí, který zapisuje z mobilu přímo na stavbě. Platit má firma; c
 - Koncept se ukládá v telefonu; výpadek signálu nesmí zápis zahodit.
 - Šablony záznamu a tlačítko „zkopírovat včerejšek“.
 - Uzavření dne: záznam už nejde měnit, lze přidat jen datovaný dodatek.
-- Záznamy oprávněných osob (technický dozor, autorský dozor, koordinátor BOZP, stavební úřad); v této verzi je zapisuje stavbyvedoucí.
+- Záznamy oprávněných osob (technický dozor, autorský dozor, koordinátor BOZP, stavební úřad); zapisují je pozvané osoby pod vlastním účtem a podepisují (prostý podpis: kdo, kdy, otisk obsahu).
 - Přehled dnů se stavem, kalendář se zvýrazněnými nezapsanými pracovními dny, hledání v záznamech.
 - Export deníku nebo období do tiskového PDF včetně identifikačního listu a fotek.
 
@@ -59,9 +59,11 @@ Stavbyvedoucí, který zapisuje z mobilu přímo na stavbě. Platit má firma; c
 - `app/page.tsx` – moje deníky; `app/stavby/nova`, `app/stavby/[id]/upravit` – identifikační list
 - `app/stavby/[id]` – kalendář (nezapsané pracovní dny červeně), seznam dnů se stavem, hledání, export
 - `app/stavby/[id]/den/[date]` – denní záznam: `components/record-editor.tsx` (koncept v localStorage, šablony, kopie včerejška, diktát), fotky, po uzavření jen dodatky
-- `app/stavby/[id]/opravnene-osoby` – záznamy TDS, autorského dozoru, BOZP a stavebního úřadu
+- `app/stavby/[id]/opravnene-osoby` – záznamy TDS, autorského dozoru, BOZP a stavebního úřadu; pozvaná osoba zapisuje pod svým účtem a rolí, vlastník deníku může zapsat i za jiného
+- `app/stavby/[id]/lide` + `app/pozvanka/[token]` – více osob v deníku: vlastník vytvoří pozvánku odkazem s rolí (a e-mailem, který tím smí projít registrací i mimo `ALLOWED_EMAILS`), pozvaný ji po přihlášení přijme (`project_members`). Pozvaný deník vidí a exportuje, zapisuje jen vlastní záznamy oprávněných osob. Přístup hlídá `projectAccess()` / `ownedProject()` v `lib/data.ts`.
+- Podpisy (`lib/signature.ts`, tabulka `signatures`): uzavření dne, dodatek i záznam oprávněné osoby = prostý elektronický podpis – účet, role, čas a otisk obsahu SHA-256 z kanonického JSON. U záznamu se ukazuje, kdo a kdy podepsal a jestli obsah pořád odpovídá otisku; totéž je v PDF. Pro kvalifikovaný podpis je připravený sloupec `signatures.qualified_signature` (`method`), zatím se nepoužívá.
 - `app/api/stavby/[id]/export` – PDF za období (`lib/pdf.ts`, písmo Liberation Sans v `fonts/`, licence OFL)
-- `app/actions.ts` – server actions; každá ověří přihlášení a vlastníka stavby (`lib/data.ts` → `ownedProject`)
+- `app/actions.ts` – server actions; každá ověří přihlášení a přístup k deníku (`lib/data.ts` → `ownedProject` pro vlastníka, `projectAccess` i pro pozvané)
 - `lib/diary.ts` – čistá logika (stavy dnů, data, předvyplnění), `lib/storage.ts` – Object Storage
 - Zpětná vazba: tlačítko „Zpětná vazba“ v hlavičce každé stránky (`components/feedback.tsx`; typ, text s diktováním, „Kdo jste“) a otázky ve správnou chvíli – po uzavření dne (první tři uzavřené dny v prohlížeči, s měřenou dobou zápisu otevření → uzavření, uloženou v `daily_records.entry_seconds`) a po prvním exportu PDF. `app/api/feedback` uloží hlášení do tabulky `feedback` (odpověď po uzavření dne s vazbou na den; doba zápisu a hodnocení se pak ukazují u uzavřeného dne) a s env `FEEDBACK_GITHUB_TOKEN` založí issue v `FEEDBACK_GITHUB_REPO` (výchozí `oom-repa/zpetna-vazba`) se štítkem `stavebni-denik`. Přikládá se stránka, verze, prohlížeč, okno, poslední chyba z konzole, účet a role a `?od=jmeno` (cookie); obsah deníku nikdy (`lib/feedback.ts`).
 - `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu); `seed.sql` – fiktivní stavba s 5 dny pro `demo@stavebni-denik-demo.cz`

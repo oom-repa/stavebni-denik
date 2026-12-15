@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ExportForm } from "@/components/feedback";
-import { ownedProject, recordStatuses, searchRecords } from "@/lib/data";
+import { projectAccess, recordStatuses, searchRecords } from "@/lib/data";
 import { diaryType } from "@/lib/diary-types";
 import {
   addMonths,
@@ -39,7 +39,7 @@ export default async function ProjectPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ mesic?: string; q?: string }>;
 }) {
-  const { project } = await ownedProject((await params).id);
+  const { project, isOwner, role } = await projectAccess((await params).id);
   const { mesic, q } = await searchParams;
   const todayDate = today();
   const month = mesic && /^\d{4}-\d{2}$/.test(mesic) ? mesic : todayDate.slice(0, 7);
@@ -61,14 +61,21 @@ export default async function ProjectPage({
         <p className="text-slate-600">{project.location}</p>
         <p className="text-sm text-slate-500">{type.name}</p>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-amber-800 underline">
-          <Link href={`${base}/upravit`}>{type.unit.identification}</Link>
+          {isOwner && <Link href={`${base}/upravit`}>{type.unit.identification}</Link>}
           <Link href={`${base}/opravnene-osoby`}>Záznamy oprávněných osob</Link>
+          <Link href={`${base}/lide`}>{isOwner ? "Lidé a pozvánky" : "Lidé v deníku"}</Link>
         </div>
       </div>
 
-      <Link href={`${base}/den/${todayDate}`} className="btn-primary w-full py-4 text-lg">
-        ✏️ Zapsat dnešek ({formatDate(todayDate)})
-      </Link>
+      {isOwner ? (
+        <Link href={`${base}/den/${todayDate}`} className="btn-primary w-full py-4 text-lg">
+          ✏️ Zapsat dnešek ({formatDate(todayDate)})
+        </Link>
+      ) : (
+        <Link href={`${base}/opravnene-osoby`} className="btn-primary w-full py-4 text-lg">
+          ✍️ Zapsat záznam ({role})
+        </Link>
+      )}
 
       <form className="flex gap-2">
         <input name="q" defaultValue={q} placeholder="Hledat v záznamech…" className="input" />

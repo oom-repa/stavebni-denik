@@ -5,6 +5,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { diaryForExport, Project } from "@/lib/data";
 import { formatDate, weekdayName } from "@/lib/diary";
 import { diaryType, tempsSummary } from "@/lib/diary-types";
+import { shortHash } from "@/lib/signature";
 import { wrapText } from "@/lib/wrap";
 
 // Tiskové PDF deníku: identifikační list, záznamy chronologicky (vč. dodatků a záznamů
@@ -63,6 +64,8 @@ class Writer {
 
 const temp = (t: number | null) => (t === null ? "–" : String(t).replace(".", ","));
 const prague = (d: Date) => d.toLocaleString("cs-CZ", { timeZone: "Europe/Prague" });
+const signedText = (s: { signerName: string; signerRole: string; signedAt: Date; contentHash: string } | undefined) =>
+  s ? `Podepsal(a): ${s.signerName} (${s.signerRole}), ${prague(s.signedAt)}, otisk SHA-256 ${shortHash(s.contentHash)}…` : "Bez podpisu";
 
 export async function buildDiaryPdf(
   project: Project,
@@ -91,6 +94,11 @@ export async function buildDiaryPdf(
     const value = project[f.key];
     w.text(`${f.label}: ${value ? (f.type === "date" ? formatDate(String(value)) : String(value)) : "–"}`, { size: 11 });
   }
+  w.gap(12);
+  w.text(
+    "Podpisy: uzavřený den, dodatek i záznam oprávněné osoby nese prostý elektronický podpis – přihlášený účet, čas a otisk obsahu (SHA-256). Kvalifikovaný elektronický podpis zatím není.",
+    { size: 9, color: GREY },
+  );
 
   // Fotky načteme předem. Chybějící v úložišti (nepovedené nahrání) se přeskočí, export kvůli ní nespadne.
   const photoBytes = new Map<string, Uint8Array>();
@@ -140,14 +148,17 @@ export async function buildDiaryPdf(
         );
         w.text(`Fotodokumentace: přílohy ${first}–${attachments.length}`, { color: GREY });
       }
+      if (record.status === "closed") w.text(signedText(diary.signatures.get(record.id)), { size: 9, color: GREY });
       for (const a of record.addenda) {
         w.text(`Dodatek ${prague(a.createdAt)}`, { bold: true });
         w.text(a.text, { indent: 10 });
+        w.text(signedText(diary.signatures.get(a.id)), { size: 9, color: GREY, indent: 10 });
       }
     }
     for (const a of diary.authority.filter((x) => x.date === date)) {
       w.text(`Záznam oprávněné osoby – ${a.role}: ${a.person}`, { bold: true });
       w.text(a.text, { indent: 10 });
+      w.text(signedText(diary.signatures.get(a.id)), { size: 9, color: GREY, indent: 10 });
     }
   }
 

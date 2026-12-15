@@ -64,6 +64,8 @@ export const authorityRecords = pgTable("authority_records", {
   role: text("role").notNull(),
   person: text("person").notNull(),
   text: text("text").notNull(),
+  /** Účet, který záznam zapsal (pozvaná osoba nebo vlastník deníku). */
+  userId: text("user_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -110,4 +112,37 @@ export const paidInterest = pgTable("paid_interest", {
   note: text("note"),
   userId: text("user_id"),
   od: text("od"),
+});
+
+export const projectMembers = pgTable("project_members", {
+  projectId: uuid("project_id").notNull(),
+  userId: text("user_id").notNull(),
+  userName: text("user_name").notNull().default(""),
+  userEmail: text("user_email").notNull().default(""),
+  role: text("role").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const projectInvites = pgTable("project_invites", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").notNull(),
+  role: text("role").notNull(),
+  email: text("email").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  acceptedBy: text("accepted_by"),
+});
+
+export const signatures = pgTable("signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").notNull(),
+  subject: text("subject").$type<"den" | "dodatek" | "opravnena-osoba">().notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  userId: text("user_id").notNull(),
+  signerName: text("signer_name").notNull(),
+  signerRole: text("signer_role").notNull(),
+  contentHash: text("content_hash").notNull(),
+  method: text("method").notNull().default("prosty"),
+  qualifiedSignature: text("qualified_signature"),
+  signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
 });
