@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { asc, eq, or, sql } from "drizzle-orm";
+import { DemoLogin } from "@/components/demo-login";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ensureDemoData } from "@/lib/demo-data";
@@ -25,11 +26,15 @@ export default async function Home() {
             Přihlásit
           </Link>
         </div>
+        <div className="mx-auto max-w-md space-y-2 text-left">
+          <h2 className="text-lg font-semibold">Vyzkoušet demo jedním klikem</h2>
+          <DemoLogin />
+        </div>
       </div>
     );
   }
 
-  await ensureDemoData(user.id);
+  await ensureDemoData(user);
   const rows = await db()
     .select({
       id: projects.id,

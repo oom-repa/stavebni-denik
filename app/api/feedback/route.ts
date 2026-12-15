@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { DEMO_EMAIL } from "@/lib/demo-account";
+import { demoAccountByEmail } from "@/lib/demo-accounts";
 import { APP_LABEL, buildIssue, DEFAULT_FEEDBACK_REPO, normalizeFeedback, type Feedback, type FeedbackMeta } from "@/lib/feedback";
 import { dailyRecords, feedback as feedbackTable, projects } from "@/lib/schema";
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
   const meta: FeedbackMeta = {
     userEmail: user?.email ?? null,
-    userRole: !user ? "nepřihlášený" : user.email === DEMO_EMAIL ? "demo účet" : "stavbyvedoucí",
+    userRole: !user ? "nepřihlášený" : demoAccountByEmail(user.email) ? `demo: ${demoAccountByEmail(user.email)!.label}` : "přihlášený uživatel",
     od: od ? decodeURIComponent(od).slice(0, 100) : null,
     entrySeconds,
   };
