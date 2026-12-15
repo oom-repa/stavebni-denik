@@ -3,23 +3,75 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { RecordData } from "@/lib/diary";
+import { diaryType } from "@/lib/diary-types";
 import { QUESTIONS } from "@/lib/feedback";
-import { authorityRecords, dailyRecords, feedback, photos, projects, recordAddenda, recordWorkers } from "@/lib/schema";
+import {
+  authorityRecords,
+  dailyRecords,
+  feedback,
+  photos,
+  projectInvites,
+  projectMembers,
+  projects,
+  recordAddenda,
+  recordWorkers,
+  signatures,
+} from "@/lib/schema";
 
-// Čtení dat. Vše jde přes ownedProject(): cizí nebo neexistující stavba = 404.
+// Čtení dat. Vše jde přes projectAccess() / ownedProject(): cizí nebo neexistující deník = 404.
 
 export type Project = typeof projects.$inferSelect;
 export type DailyRecord = typeof dailyRecords.$inferSelect;
+export type Signature = typeof signatures.$inferSelect;
 
-export async function ownedProject(projectId: string) {
+/**
+ * Přístup k deníku: vlastník (vede deník) nebo pozvaná osoba (dozor, kontrola).
+ * `role` je role v deníku, pod kterou se podepisuje.
+ */
+export async function projectAccess(projectId: string) {
   const user = await requireUser();
   if (!/^[0-9a-f-]{36}$/.test(projectId)) notFound();
-  const [project] = await db()
-    .select()
-    .from(projects)
-    .where(and(eq(projects.id, projectId), eq(projects.userId, user.id)));
+  const [project] = await db().select().from(projects).where(eq(projects.id, projectId));
   if (!project) notFound();
-  return { user, project };
+  if (project.userId === user.id) {
+    return { user, project, isOwner: true, role: diaryType(project.diaryType).ownerRole };
+  }
+  const [member] = await db()
+    .select({ role: projectMembers.role })
+    .from(projectMembers)
+    .where(and(eq(projectMembers.projectId, project.id), eq(projectMembers.userId, user.id)));
+  if (!member) notFound();
+  return { user, project, isOwner: false, role: member.role };
+}
+
+/** Jen pro vlastníka deníku (zápis dne, identifikační list, pozvánky); jinak 404. */
+export async function ownedProject(projectId: string) {
+  const access = await projectAccess(projectId);
+  if (!access.isOwner) notFound();
+  return access;
+}
+
+/** Jméno pro podpis: jméno účtu, jinak e-mail. */
+export function signerName(user: { name?: string | null; email: string }) {
+  return user.name?.trim() || user.email;
+}
+
+export async function getSignatures(subjectIds: string[]) {
+  if (!subjectIds.length) return new Map<string, Signature>();
+  const rows = await db().select().from(signatures).where(inArray(signatures.subjectId, subjectIds));
+  return new Map(rows.map((r) => [r.subjectId, r]));
+}
+
+export async function getMembers(projectId: string) {
+  return db().select().from(projectMembers).where(eq(projectMembers.projectId, projectId)).orderBy(asc(projectMembers.createdAt));
+}
+
+export async function getOpenInvites(projectId: string) {
+  return db()
+    .select()
+    .from(projectInvites)
+    .where(and(eq(projectInvites.projectId, projectId), sql`${projectInvites.acceptedAt} IS NULL`))
+    .orderBy(desc(projectInvites.createdAt));
 }
 
 export async function getRecord(projectId: string, date: string) {
@@ -140,7 +192,9 @@ export async function diaryForExport(projectId: string, from: string, to: string
       ])
     : [[], [], []];
   const authority = (await getAuthorityRecords(projectId, from, to)).reverse();
+  const signed = await getSignatures([...ids, ...addenda.map((a) => a.id), ...authority.map((a) => a.id)]);
   return {
+    signatures: signed,
     records: records.map((r) => ({
       ...r,
       workers: workers.filter((w) => w.recordId === r.id),

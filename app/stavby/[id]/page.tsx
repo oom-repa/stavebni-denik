@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ExportForm } from "@/components/feedback";
-import { ownedProject, recordStatuses, searchRecords } from "@/lib/data";
+import { projectAccess, recordStatuses, searchRecords } from "@/lib/data";
+import { diaryType } from "@/lib/diary-types";
 import {
   addMonths,
   dayStatus,
@@ -38,7 +39,7 @@ export default async function ProjectPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ mesic?: string; q?: string }>;
 }) {
-  const { project } = await ownedProject((await params).id);
+  const { project, isOwner, role } = await projectAccess((await params).id);
   const { mesic, q } = await searchParams;
   const todayDate = today();
   const month = mesic && /^\d{4}-\d{2}$/.test(mesic) ? mesic : todayDate.slice(0, 7);
@@ -50,6 +51,7 @@ export default async function ProjectPage({
   const missing = listed.filter((d) => status(d) === "missing").length;
   const results = q?.trim() ? await searchRecords(project.id, q.trim()) : null;
   const base = `/stavby/${project.id}`;
+  const type = diaryType(project.diaryType);
   const firstWeekday = (new Date(`${days[0]}T12:00:00Z`).getUTCDay() + 6) % 7; // pondělí = 0
 
   return (
@@ -57,15 +59,23 @@ export default async function ProjectPage({
       <div>
         <h1 className="text-2xl font-bold">{project.name}</h1>
         <p className="text-slate-600">{project.location}</p>
+        <p className="text-sm text-slate-500">{type.name}</p>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-amber-800 underline">
-          <Link href={`${base}/upravit`}>Identifikační list</Link>
+          {isOwner && <Link href={`${base}/upravit`}>{type.unit.identification}</Link>}
           <Link href={`${base}/opravnene-osoby`}>Záznamy oprávněných osob</Link>
+          <Link href={`${base}/lide`}>{isOwner ? "Lidé a pozvánky" : "Lidé v deníku"}</Link>
         </div>
       </div>
 
-      <Link href={`${base}/den/${todayDate}`} className="btn-primary w-full py-4 text-lg">
-        ✏️ Zapsat dnešek ({formatDate(todayDate)})
-      </Link>
+      {isOwner ? (
+        <Link href={`${base}/den/${todayDate}`} className="btn-primary w-full py-4 text-lg">
+          ✏️ Zapsat dnešek ({formatDate(todayDate)})
+        </Link>
+      ) : (
+        <Link href={`${base}/opravnene-osoby`} className="btn-primary w-full py-4 text-lg">
+          ✍️ Zapsat záznam ({role})
+        </Link>
+      )}
 
       <form className="flex gap-2">
         <input name="q" defaultValue={q} placeholder="Hledat v záznamech…" className="input" />
@@ -158,7 +168,9 @@ export default async function ProjectPage({
       <section className="card space-y-3">
         <h2 className="text-lg font-semibold">Export do PDF</h2>
         <ExportForm action={`/api/stavby/${project.id}/export`} from={days[0]} to={days[days.length - 1]} />
-        <p className="text-sm text-slate-500">Identifikační list, záznamy chronologicky, záznamy oprávněných osob a fotky jako přílohy.</p>
+        <p className="text-sm text-slate-500">
+          {type.unit.identification}, záznamy chronologicky, záznamy oprávněných osob a fotky jako přílohy.
+        </p>
       </section>
     </div>
   );

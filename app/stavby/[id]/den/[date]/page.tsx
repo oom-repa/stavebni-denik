@@ -7,10 +7,22 @@ import { CloseDayQuestion } from "@/components/feedback";
 import { PhotoGrid } from "@/components/photo-grid";
 import { PhotoUploader } from "@/components/photo-uploader";
 import { RecordEditor } from "@/components/record-editor";
-import { getAddenda, getCloseDayAnswer, getPhotos, getRecord, getWorkers, ownedProject, toRecordData } from "@/lib/data";
+import { SignatureLine } from "@/components/signature-line";
+import {
+  getAddenda,
+  getCloseDayAnswer,
+  getPhotos,
+  getRecord,
+  getSignatures,
+  getWorkers,
+  projectAccess,
+  toRecordData,
+} from "@/lib/data";
 import { db } from "@/lib/db";
 import { addDays, EMPTY_RECORD, formatDate, isDate, weekdayName } from "@/lib/diary";
+import { diaryType, tempsSummary, type DiaryType } from "@/lib/diary-types";
 import { formatDuration } from "@/lib/feedback";
+import { addendumHash, recordHash } from "@/lib/signature";
 import { templates } from "@/lib/schema";
 import { downloadUrl } from "@/lib/storage";
 
@@ -23,15 +35,17 @@ export default async function DayPage({
 }) {
   const { id, date } = await params;
   const justClosed = (await searchParams).uzavreno === "1";
-  const { user, project } = await ownedProject(id);
+  const { user, project, isOwner, role } = await projectAccess(id);
   if (!isDate(date)) notFound();
   const record = await getRecord(project.id, date);
   const [workers, photoRows, addenda, answer] = record
     ? await Promise.all([getWorkers(record.id), getPhotos(record.id), getAddenda(record.id), getCloseDayAnswer(record.id)])
     : [[], [], [], null];
   const photoUrls = await Promise.all(photoRows.map((p) => downloadUrl(p.storagePath)));
+  const signed = record ? await getSignatures([record.id, ...addenda.map((a) => a.id)]) : new Map();
   const closed = record?.status === "closed";
   const base = `/stavby/${project.id}`;
+  const type = diaryType(project.diaryType);
 
   return (
     <div className="space-y-4">
@@ -64,12 +78,35 @@ export default async function DayPage({
             : "Zatím nezapsáno"}
       </p>
 
+      {!isOwner && (
+        <p className="card bg-sky-50 text-slate-700">
+          Jste v deníku jako <b>{role}</b>: záznam vidíte, vlastní záznam zapíšete v části{" "}
+          <Link href={`${base}/opravnene-osoby`} className="font-semibold underline">
+            Záznamy oprávněných osob
+          </Link>
+          .
+        </p>
+      )}
+
       {closed && justClosed && !answer && <CloseDayQuestion recordId={record.id} entrySeconds={record.entrySeconds} />}
 
-      {closed ? (
-        <ClosedRecord data={toRecordData(record, workers)} entrySeconds={record.entrySeconds} answer={answer} />
-      ) : (
+      {closed || (!isOwner && record) ? (
+        <ClosedRecord
+          type={type}
+          data={toRecordData(record, workers)}
+          entrySeconds={record.entrySeconds}
+          answer={answer}
+          signature={
+            closed ? (
+              <SignatureLine signature={signed.get(record.id)} expectedHash={recordHash(record, workers)} />
+            ) : (
+              <p className="text-sm text-slate-500">Rozpracovaný záznam, zatím nepodepsaný.</p>
+            )
+          }
+        />
+      ) : !isOwner ? null : (
         <RecordEditor
+          type={type}
           projectId={project.id}
           date={date}
           initial={record ? toRecordData(record, workers) : EMPTY_RECORD}
@@ -84,7 +121,7 @@ export default async function DayPage({
       <section className="card space-y-3">
         <h2 className="font-semibold">Fotky ({photoUrls.length})</h2>
         <PhotoGrid urls={photoUrls} />
-        {!closed && <PhotoUploader projectId={project.id} date={date} />}
+        {!closed && isOwner && <PhotoUploader projectId={project.id} date={date} />}
       </section>
 
       {closed && (
@@ -95,9 +132,10 @@ export default async function DayPage({
             <div key={a.id} className="border-l-4 border-amber-400 pl-3">
               <p className="text-sm text-slate-500">{a.createdAt.toLocaleString("cs-CZ", { timeZone: "Europe/Prague" })}</p>
               <p className="whitespace-pre-wrap">{a.text}</p>
+              <SignatureLine signature={signed.get(a.id)} expectedHash={addendumHash({ date, text: a.text })} />
             </div>
           ))}
-          <AddendumForm action={addAddendum.bind(null, project.id, date)} />
+          {isOwner && <AddendumForm action={addAddendum.bind(null, project.id, date)} />}
         </section>
       )}
     </div>
@@ -105,28 +143,34 @@ export default async function DayPage({
 }
 
 function ClosedRecord({
+  type,
   data,
   entrySeconds,
   answer,
+  signature,
 }: {
+  signature: React.ReactNode;
+  type: DiaryType;
   data: ReturnType<typeof toRecordData>;
   entrySeconds: number | null;
   answer: { thumbsUp: boolean | null; text: string | null } | null;
 }) {
-  const rows: [string, string][] = [
-    ["Provedené práce", data.worksText],
-    ["Dodávky materiálu", data.materialsText],
-    ["Stroje a mechanizace", data.machinesText],
-    ["Zkoušky a kontroly", data.testsText],
-    ["Mimořádné události", data.incidentsText],
-  ];
+  const rows: [string, string][] = type.texts.map((f) => [f.label, data[f.key]]);
   return (
     <section className="card space-y-3 bg-slate-50">
+      {type.weather ? (
+        <p>
+          <b>Počasí:</b> {data.weather || "–"}, {tempsSummary(type, data.tempAm, data.tempPm)}
+        </p>
+      ) : (
+        type.temps && (
+          <p>
+            <b>Teploty:</b> {tempsSummary(type, data.tempAm, data.tempPm)}
+          </p>
+        )
+      )}
       <p>
-        <b>Počasí:</b> {data.weather || "–"}, ráno {data.tempAm || "–"} °C, odpoledne {data.tempPm || "–"} °C
-      </p>
-      <p>
-        <b>Pracovníci:</b> {data.workers.map((w) => `${w.profession} ${w.count}×`).join(", ") || "–"}
+        <b>{type.workers.title}:</b> {data.workers.map((w) => `${w.profession} ${w.count}×`).join(", ") || "–"}
       </p>
       {rows.map(([label, text]) => (
         <div key={label}>
@@ -134,12 +178,13 @@ function ClosedRecord({
           <p className="whitespace-pre-wrap text-slate-700">{text || "–"}</p>
         </div>
       ))}
+      {signature}
       {(entrySeconds != null || answer) && (
         <p data-testid="entry-time" className="border-t border-slate-200 pt-3 text-sm text-slate-500">
           {entrySeconds != null && <>⏱ Zápis trval {formatDuration(entrySeconds)}. </>}
           {answer && (
             <>
-              Hodnocení stavbyvedoucího: {answer.thumbsUp === true ? "👍" : answer.thumbsUp === false ? "👎" : ""}{" "}
+              Hodnocení zapisujícího: {answer.thumbsUp === true ? "👍" : answer.thumbsUp === false ? "👎" : ""}{" "}
               {answer.text}
             </>
           )}

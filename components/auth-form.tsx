@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { DemoLogin } from "@/components/demo-login";
 import { authClient } from "@/lib/auth-client";
+import { DEMO_ACCOUNTS } from "@/lib/demo-accounts";
+
+/** Kam po přihlášení: ?next=/cesta (jen cesty v appce, např. pozvánka), jinak úvod. */
+function nextPath() {
+  const next = new URLSearchParams(window.location.search).get("next") ?? "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+}
 
 export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [error, setError] = useState("");
@@ -23,7 +31,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           ? await authClient.signUp.email({ email, password, name: String(form.get("name")) })
           : await authClient.signIn.email({ email, password });
       if (error) throw error;
-      window.location.replace("/");
+      window.location.replace(nextPath());
     } catch (e) {
       const message = (e as { message?: string } | null)?.message ?? "";
       setError(message === "Invalid email or password" ? "Špatný e-mail nebo heslo" : message || "Nepovedlo se");
@@ -32,8 +40,21 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto mt-16 flex max-w-sm flex-col gap-3 px-4">
-      <h1 className="text-2xl font-bold">{mode === "sign-up" ? "Registrace" : "Přihlášení"}</h1>
+    <div className="mx-auto mt-8 flex max-w-sm flex-col gap-6 px-4">
+    {mode === "sign-in" && (
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold">Vyzkoušet demo</h1>
+        <DemoLogin />
+        <p className="text-sm text-slate-500">
+          <Link href="/o-demu" className="underline">
+            O tomto demu
+          </Link>{" "}
+          – co v demu funguje a jak ho předvést.
+        </p>
+      </div>
+    )}
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <h2 className="text-2xl font-bold">{mode === "sign-up" ? "Registrace" : "Přihlášení"}</h2>
       {mode === "sign-up" && <input name="name" placeholder="Jméno" required className="input" />}
       {/* Při přihlášení type="text", aby prošlo i jméno „demo“ (na demo účet ho přeloží server). */}
       <input
@@ -41,7 +62,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         type={mode === "sign-up" ? "email" : "text"}
         inputMode="email"
         autoCapitalize="none"
-        placeholder="E-mail"
+        placeholder={mode === "sign-up" ? "E-mail" : "E-mail nebo demo jméno"}
+        aria-label={mode === "sign-up" ? "E-mail" : "E-mail nebo demo jméno"}
         required
         className="input"
       />
@@ -53,7 +75,11 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         required
         className="input"
       />
-      {mode === "sign-in" && <p className="text-sm text-slate-500">Vyzkoušení: jméno demo, heslo demo</p>}
+      {mode === "sign-in" && (
+        <p className="text-sm text-slate-500">
+          Demo jména: {DEMO_ACCOUNTS.map((a) => a.login).join(", ")} – heslo demo.
+        </p>
+      )}
       {error && <p className="text-red-600">{error}</p>}
       <button disabled={pending} className="btn-primary">
         {mode === "sign-up" ? "Zaregistrovat" : "Přihlásit"}
@@ -68,5 +94,6 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         </Link>
       )}
     </form>
+    </div>
   );
 }

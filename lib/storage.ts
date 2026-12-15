@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 // Neon Object Storage (S3 API), privátní bucket. Prohlížeč dostává jen krátkodobé presigned URL,
@@ -41,4 +41,14 @@ export function downloadUrl(key: string) {
 export async function readObject(key: string) {
   const response = await s3().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
   return response.Body!.transformToByteArray();
+}
+
+/** Smaže fotky (přegenerování dema); po 1000 klíčích, chyby jen zaloguje. */
+export async function deleteObjects(keys: string[]) {
+  for (let i = 0; i < keys.length; i += 1000) {
+    const chunk = keys.slice(i, i + 1000);
+    await s3()
+      .send(new DeleteObjectsCommand({ Bucket: bucket(), Delete: { Objects: chunk.map((Key) => ({ Key })), Quiet: true } }))
+      .catch((error) => console.error("Mazání fotek z úložiště", error));
+  }
 }

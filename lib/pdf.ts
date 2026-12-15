@@ -4,7 +4,8 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { diaryForExport, Project } from "@/lib/data";
 import { formatDate, weekdayName } from "@/lib/diary";
-import { PROJECT_FIELDS } from "@/lib/project-fields";
+import { diaryType, tempsSummary } from "@/lib/diary-types";
+import { shortHash } from "@/lib/signature";
 import { wrapText } from "@/lib/wrap";
 
 // Tiskové PDF deníku: identifikační list, záznamy chronologicky (vč. dodatků a záznamů
@@ -63,6 +64,8 @@ class Writer {
 
 const temp = (t: number | null) => (t === null ? "–" : String(t).replace(".", ","));
 const prague = (d: Date) => d.toLocaleString("cs-CZ", { timeZone: "Europe/Prague" });
+const signedText = (s: { signerName: string; signerRole: string; signedAt: Date; contentHash: string } | undefined) =>
+  s ? `Podepsal(a): ${s.signerName} (${s.signerRole}), ${prague(s.signedAt)}, otisk SHA-256 ${shortHash(s.contentHash)}…` : "Bez podpisu";
 
 export async function buildDiaryPdf(
   project: Project,
@@ -76,20 +79,26 @@ export async function buildDiaryPdf(
   const fontDir = path.join(process.cwd(), "fonts");
   const font = await pdf.embedFont(await readFile(path.join(fontDir, "LiberationSans-Regular.ttf")), { subset: true });
   const bold = await pdf.embedFont(await readFile(path.join(fontDir, "LiberationSans-Bold.ttf")), { subset: true });
-  pdf.setTitle(`Stavební deník – ${project.name}`);
+  const type = diaryType(project.diaryType);
+  pdf.setTitle(`${type.name} – ${project.name}`);
   const w = new Writer(pdf, font, bold);
 
   // Identifikační list
-  w.text("STAVEBNÍ DENÍK", { size: 22, bold: true });
+  w.text(type.pdfTitle, { size: 22, bold: true });
   w.text(project.name, { size: 16 });
   w.text(`Období ${formatDate(from)} – ${formatDate(to)}`, { color: GREY });
   w.gap(16);
-  w.text("Identifikační list stavby", { size: 14, bold: true });
+  w.text(type.unit.identification, { size: 14, bold: true });
   w.rule();
-  for (const f of PROJECT_FIELDS) {
+  for (const f of type.projectFields) {
     const value = project[f.key];
     w.text(`${f.label}: ${value ? (f.type === "date" ? formatDate(String(value)) : String(value)) : "–"}`, { size: 11 });
   }
+  w.gap(12);
+  w.text(
+    "Podpisy: uzavřený den, dodatek i záznam oprávněné osoby nese prostý elektronický podpis – přihlášený účet, čas a otisk obsahu (SHA-256). Kvalifikovaný elektronický podpis zatím není.",
+    { size: 9, color: GREY },
+  );
 
   // Fotky načteme předem. Chybějící v úložišti (nepovedené nahrání) se přeskočí, export kvůli ní nespadne.
   const photoBytes = new Map<string, Uint8Array>();
@@ -121,17 +130,12 @@ export async function buildDiaryPdf(
         record.status === "closed" ? `Uzavřeno ${prague(record.closedAt!)}` : "Neuzavřený záznam",
         { size: 9, color: GREY },
       );
-      w.text(
-        `Počasí: ${record.weather ?? "–"}, teplota ráno ${temp(record.tempAm)} °C, odpoledne ${temp(record.tempPm)} °C`,
-      );
-      w.text(`Pracovníci: ${record.workers.map((x) => `${x.profession} ${x.count}×`).join(", ") || "–"}`);
-      for (const [label, text] of [
-        ["Provedené práce", record.worksText],
-        ["Dodávky materiálu", record.materialsText],
-        ["Stroje a mechanizace", record.machinesText],
-        ["Zkoušky a kontroly", record.testsText],
-        ["Mimořádné události", record.incidentsText],
-      ]) {
+      const temps = tempsSummary(type, temp(record.tempAm), temp(record.tempPm));
+      if (type.weather) w.text(`Počasí: ${record.weather ?? "–"}${temps ? `, ${temps}` : ""}`);
+      else if (temps) w.text(`Teploty: ${temps}`);
+      w.text(`${type.workers.title}: ${record.workers.map((x) => `${x.profession} ${x.count}×`).join(", ") || "–"}`);
+      for (const { label, key } of type.texts) {
+        const text = record[key];
         if (!text) continue;
         w.text(label, { bold: true });
         w.text(text, { indent: 10 });
@@ -144,14 +148,17 @@ export async function buildDiaryPdf(
         );
         w.text(`Fotodokumentace: přílohy ${first}–${attachments.length}`, { color: GREY });
       }
+      if (record.status === "closed") w.text(signedText(diary.signatures.get(record.id)), { size: 9, color: GREY });
       for (const a of record.addenda) {
         w.text(`Dodatek ${prague(a.createdAt)}`, { bold: true });
         w.text(a.text, { indent: 10 });
+        w.text(signedText(diary.signatures.get(a.id)), { size: 9, color: GREY, indent: 10 });
       }
     }
     for (const a of diary.authority.filter((x) => x.date === date)) {
       w.text(`Záznam oprávněné osoby – ${a.role}: ${a.person}`, { bold: true });
       w.text(a.text, { indent: 10 });
+      w.text(signedText(diary.signatures.get(a.id)), { size: 9, color: GREY, indent: 10 });
     }
   }
 
