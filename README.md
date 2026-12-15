@@ -71,6 +71,30 @@ Stavbyvedoucí, který zapisuje z mobilu přímo na stavbě. Platit má firma; c
 
 Vyzkoušení: na přihlašovací stránce (i na úvodní) tlačítka „Vyzkoušet jako …“ – jedno kliknutí přihlásí do dema za danou roli: **stavbyvedoucí Karel** (vede stavební deník), **technický dozor Jana** (pozvaná do Karlova deníku, zapisuje a podepisuje vlastní záznamy) a **provozní Lucie** (sanitační deník HACCP). Ručně: demo jméno `karel` / `jana` / `lucie` (nebo `demo` = Karel) a heslo `demo`. Seznam účtů je v `lib/demo-accounts.ts`; server (`app/api/auth/[...path]`) demo jméno přeloží na e-mail účtu a heslo odvozené z `DATABASE_URL` (`lib/demo-account.ts`, stejné na produkci i preview, nic se nenastavuje). Chybějící demo účty všech rolí při prvním demo přihlášení sám založí v Neon Auth (`lib/demo-auth.ts`) a po přihlášení doplní sdílená demo data s daty relativně k dnešku (`lib/demo-data.ts`). Kdo není demo účet a nemá žádný deník, dostane po přihlášení vlastní ukázkovou stavbu.
 
+## Demo
+
+Stránka „O tomto demu“ (`/o-demu`, odkaz z přihlašovací stránky, úvodní stránky i z hlavičky) – stejný text:
+
+**K čemu aplikace slouží.** Elektronický deník pro denní zápis z mobilu. Stavbyvedoucí v něm vede stavební deník, provozovna sanitační deník (HACCP). Zápis má trvat do dvou minut, uzavřený den je podepsaný a už se nemění a celý deník jde vytisknout do PDF pro kontrolu. Všechna data v demu jsou vymyšlená.
+
+**Role v demu** (přihlášení jedním klikem „Vyzkoušet jako …“, ručně jméno a heslo `demo`):
+- stavbyvedoucí Karel (`karel`) – rodinný dům se zápisy za poslední dny: zapíše a uzavře den, pozve dozor a stáhne PDF.
+- technický dozor Jana (`jana`) – Karlův deník jen ke čtení a vlastní záznamy dozoru, které podepisuje svým účtem.
+- provozní Lucie (`lucie`) – sanitační deník (HACCP) bistra: druhý typ deníku se stejným ovládáním.
+
+**Co je plně funkční:** denní zápis z mobilu (počasí a teploty, pracovníci, texty, fotky se nahrávají doopravdy); rozepsaný den se průběžně ukládá v telefonu; šablony a „Zkopírovat včerejšek“, diktování hlasem; uzavření dne = podpis (kdo, kdy, otisk obsahu), pak jen dodatky; pozvání dozoru odkazem a jeho vlastní podepsané záznamy; kalendář s nezapsanými dny, hledání; export do PDF s identifikačním listem, podpisy a fotkami; dva typy deníku; Zpětná vazba a formulář „Chci placenou verzi“.
+
+**Co je simulované nebo chybí:** podpis je prostý, ne kvalifikovaný (pro povinné stavby zatím nestačí); pozvánka se neposílá e-mailem, odkaz se kopíruje ručně; placená verze neexistuje, stránka bez cen jen zapíše zájem; počasí se nenačítá automaticky; offline se uloží jen rozepsaný den; zákonná archivace chybí.
+
+**Ukázka za pět minut:**
+1. „Vyzkoušet jako stavbyvedoucí Karel“ → Rodinný dům Lipová: v kalendáři zapsané, uzavřené a červeně nezapsané dny.
+2. „Zapsat dnešek“: zkopírovat včerejšek nebo šablona Zdění, jednu větu nadiktovat, přidat fotku, uzavřít den – objeví se podpis s otiskem.
+3. Na stránce stavby stáhnout PDF: identifikační list, dny s podpisy, záznamy dozoru, fotky v přílohách.
+4. Odhlásit, „Vyzkoušet jako technický dozor Jana“: deník jen ke čtení, vlastní záznam dozoru podepsaný jejím účtem.
+5. „Vyzkoušet jako provozní Lucie“: sanitační deník bistra, stejné ovládání, jiná pole (teploty lednice a mrazáku, kritické body).
+
+Po ukázce tlačítko **Přegenerovat demo data** na stránce O tomto demu vrátí demo do výchozího stavu.
+
 ## Spuštění
 
 ```bash

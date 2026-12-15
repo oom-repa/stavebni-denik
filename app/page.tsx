@@ -29,6 +29,12 @@ export default async function Home() {
         <div className="mx-auto max-w-md space-y-2 text-left">
           <h2 className="text-lg font-semibold">Vyzkoušet demo jedním klikem</h2>
           <DemoLogin />
+          <p className="text-sm text-slate-500">
+            <Link href="/o-demu" className="underline">
+              O tomto demu
+            </Link>{" "}
+            – co funguje, co je simulované a jak demo předvést.
+          </p>
         </div>
       </div>
     );

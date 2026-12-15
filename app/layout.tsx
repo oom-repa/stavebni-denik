@@ -25,6 +25,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               🏗️ Stavební deník
             </Link>
             <span className="ml-auto flex items-center gap-4 text-sm text-slate-300">
+              <Link href="/o-demu" className="hover:text-white">
+                O demu
+              </Link>
               <Link href="/placena-verze?zdroj=hlavicka" prefetch={false} className="hidden hover:text-white sm:inline">
                 Placená verze
               </Link>
