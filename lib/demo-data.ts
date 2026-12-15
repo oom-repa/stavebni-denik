@@ -346,8 +346,8 @@ const CONSTRUCTION_TEMPLATE = {
  * Sdílená sada pro demo účty. Idempotentní (zámek), doplní, co chybí. `reset` nejdřív smaže
  * všechna data demo účtů (deníky, členství, šablony; záznamy, fotky v DB a podpisy kaskádou).
  */
-export async function ensureDemoSet({ reset = false } = {}) {
-  await db().transaction(async (tx) => {
+export async function ensureDemoSet({ reset = false } = {}): Promise<string[]> {
+  return db().transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('demo-set'))`);
     const emails = [...DEMO_ACCOUNTS.map((a) => a.email), LEGACY_DEMO_EMAIL];
     const users = await tx.execute<{ id: string; email: string }>(
@@ -356,7 +356,13 @@ export async function ensureDemoSet({ reset = false } = {}) {
     const ids = new Map(users.rows.map((u) => [u.email, u.id]));
     const allIds = [...ids.values()];
 
+    // Klíče fotek smazaných deníků – po smazání z DB je smaže volající i z úložiště.
+    let removedPhotos: string[] = [];
     if (reset && allIds.length) {
+      const photoRows = await tx.execute<{ storage_path: string }>(sql`SELECT p.storage_path FROM photos p
+        JOIN daily_records r ON r.id = p.record_id JOIN projects pr ON pr.id = r.project_id
+        WHERE pr.user_id IN (${sql.join(allIds, sql`, `)})`);
+      removedPhotos = photoRows.rows.map((r) => r.storage_path);
       await tx.delete(projects).where(inArray(projects.userId, allIds));
       await tx.delete(projectMembers).where(inArray(projectMembers.userId, allIds));
       await tx.delete(templates).where(inArray(templates.userId, allIds));
@@ -406,6 +412,7 @@ export async function ensureDemoSet({ reset = false } = {}) {
         machinesText: "",
       });
     }
+    return removedPhotos;
   });
 }
 
@@ -424,6 +431,6 @@ export async function ensureSampleProject(user: { id: string; name?: string | nu
 
 /** Po přihlášení: demo účty dostanou sdílenou sadu, ostatní vlastní ukázkovou stavbu. */
 export async function ensureDemoData(user: { id: string; name?: string | null; email: string }) {
-  if (demoAccountByEmail(user.email)) return ensureDemoSet();
-  return ensureSampleProject(user);
+  if (demoAccountByEmail(user.email)) await ensureDemoSet();
+  else await ensureSampleProject(user);
 }

@@ -66,7 +66,8 @@ Stavbyvedoucí, který zapisuje z mobilu přímo na stavbě. Platit má firma; c
 - `app/actions.ts` – server actions; každá ověří přihlášení a přístup k deníku (`lib/data.ts` → `ownedProject` pro vlastníka, `projectAccess` i pro pozvané)
 - `lib/diary.ts` – čistá logika (stavy dnů, data, předvyplnění), `lib/storage.ts` – Object Storage
 - Zpětná vazba: tlačítko „Zpětná vazba“ v hlavičce každé stránky (`components/feedback.tsx`; typ, text s diktováním, „Kdo jste“) a otázky ve správnou chvíli – po uzavření dne (první tři uzavřené dny v prohlížeči, s měřenou dobou zápisu otevření → uzavření, uloženou v `daily_records.entry_seconds`) a po prvním exportu PDF. `app/api/feedback` uloží hlášení do tabulky `feedback` (odpověď po uzavření dne s vazbou na den; doba zápisu a hodnocení se pak ukazují u uzavřeného dne) a s env `FEEDBACK_GITHUB_TOKEN` založí issue v `FEEDBACK_GITHUB_REPO` (výchozí `oom-repa/zpetna-vazba`) se štítkem `stavebni-denik`. Přikládá se stránka, verze, prohlížeč, okno, poslední chyba z konzole, účet a role a `?od=jmeno` (cookie); obsah deníku nikdy (`lib/feedback.ts`).
-- `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu); `seed.sql` – fiktivní stavba s 5 dny pro `demo@stavebni-denik-demo.cz`
+- `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu)
+- Přegenerování dema: tlačítko „Přegenerovat demo data“ na stránce O tomto demu → `POST /api/demo/regenerate`: smaže všechna data demo účtů (deníky, členství, šablony, fotky i v úložišti), založí chybějící demo účty všech rolí a nahraje výchozí sadu s daty relativně k dnešku (`ensureDemoSet({ reset: true })` v `lib/demo-data.ts`). Skutečné účty a zpětné vazby se nemění. Automatické testy (`tests/`) databázi nepoužívají, takže v demu nic nezanechají.
 
 Vyzkoušení: na přihlašovací stránce (i na úvodní) tlačítka „Vyzkoušet jako …“ – jedno kliknutí přihlásí do dema za danou roli: **stavbyvedoucí Karel** (vede stavební deník), **technický dozor Jana** (pozvaná do Karlova deníku, zapisuje a podepisuje vlastní záznamy) a **provozní Lucie** (sanitační deník HACCP). Ručně: demo jméno `karel` / `jana` / `lucie` (nebo `demo` = Karel) a heslo `demo`. Seznam účtů je v `lib/demo-accounts.ts`; server (`app/api/auth/[...path]`) demo jméno přeloží na e-mail účtu a heslo odvozené z `DATABASE_URL` (`lib/demo-account.ts`, stejné na produkci i preview, nic se nenastavuje). Chybějící demo účty všech rolí při prvním demo přihlášení sám založí v Neon Auth (`lib/demo-auth.ts`) a po přihlášení doplní sdílená demo data s daty relativně k dnešku (`lib/demo-data.ts`). Kdo není demo účet a nemá žádný deník, dostane po přihlášení vlastní ukázkovou stavbu.
 
@@ -76,8 +77,7 @@ Vyzkoušení: na přihlašovací stránce (i na úvodní) tlačítka „Vyzkouš
 cp .env.example .env.local   # hodnoty z Neon konzole
 npm install
 npm run db:migrate
-npm run dev                  # zaregistrujte demo@stavebni-denik-demo.cz, pak:
-npm run db:seed
+npm run dev                  # demo účty a data vzniknou samy po kliknutí na „Vyzkoušet jako …“
 npm test && npm run lint && npm run build
 ```
 
