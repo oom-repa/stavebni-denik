@@ -18,6 +18,8 @@ export const projects = pgTable("projects", {
   permitNumber: text("permit_number").notNull(),
   permitDate: date("permit_date"),
   handoverDate: date("handover_date"),
+  /** Typ deníku (lib/diary-types.ts). */
+  diaryType: text("diary_type").notNull().default("stavebni"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -96,4 +98,16 @@ export const feedback = pgTable("feedback", {
   od: text("od"),
   context: jsonb("context").$type<Record<string, string>>().notNull(),
   githubIssueUrl: text("github_issue_url"),
+});
+
+export const paidInterest = pgTable("paid_interest", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  event: text("event").$type<"zobrazeni" | "zajem">().notNull(),
+  source: text("source"),
+  diaryType: text("diary_type"),
+  email: text("email"),
+  note: text("note"),
+  userId: text("user_id"),
+  od: text("od"),
 });

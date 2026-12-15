@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ExportForm } from "@/components/feedback";
 import { ownedProject, recordStatuses, searchRecords } from "@/lib/data";
+import { diaryType } from "@/lib/diary-types";
 import {
   addMonths,
   dayStatus,
@@ -50,6 +51,7 @@ export default async function ProjectPage({
   const missing = listed.filter((d) => status(d) === "missing").length;
   const results = q?.trim() ? await searchRecords(project.id, q.trim()) : null;
   const base = `/stavby/${project.id}`;
+  const type = diaryType(project.diaryType);
   const firstWeekday = (new Date(`${days[0]}T12:00:00Z`).getUTCDay() + 6) % 7; // pondělí = 0
 
   return (
@@ -57,8 +59,9 @@ export default async function ProjectPage({
       <div>
         <h1 className="text-2xl font-bold">{project.name}</h1>
         <p className="text-slate-600">{project.location}</p>
+        <p className="text-sm text-slate-500">{type.name}</p>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-amber-800 underline">
-          <Link href={`${base}/upravit`}>Identifikační list</Link>
+          <Link href={`${base}/upravit`}>{type.unit.identification}</Link>
           <Link href={`${base}/opravnene-osoby`}>Záznamy oprávněných osob</Link>
         </div>
       </div>
@@ -158,7 +161,9 @@ export default async function ProjectPage({
       <section className="card space-y-3">
         <h2 className="text-lg font-semibold">Export do PDF</h2>
         <ExportForm action={`/api/stavby/${project.id}/export`} from={days[0]} to={days[days.length - 1]} />
-        <p className="text-sm text-slate-500">Identifikační list, záznamy chronologicky, záznamy oprávněných osob a fotky jako přílohy.</p>
+        <p className="text-sm text-slate-500">
+          {type.unit.identification}, záznamy chronologicky, záznamy oprávněných osob a fotky jako přílohy.
+        </p>
       </section>
     </div>
   );

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { addAuthorityRecord } from "@/app/actions";
 import { getAuthorityRecords, ownedProject } from "@/lib/data";
-import { AUTHORITY_ROLES, formatDate, today } from "@/lib/diary";
+import { formatDate, today } from "@/lib/diary";
+import { diaryType } from "@/lib/diary-types";
 
 // Záznamy oprávněných osob (TDS, autorský dozor, BOZP, stavební úřad) zapisuje stavbyvedoucí.
 export default async function AuthorityPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +25,7 @@ export default async function AuthorityPage({ params }: { params: Promise<{ id: 
           <label>
             <span className="label">Role</span>
             <select name="role" className="input">
-              {AUTHORITY_ROLES.map((r) => (
+              {diaryType(project.diaryType).authorityRoles.map((r) => (
                 <option key={r}>{r}</option>
               ))}
             </select>

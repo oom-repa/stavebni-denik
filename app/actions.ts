@@ -2,40 +2,57 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { currentUser, requireUser } from "@/lib/auth";
 import { getRecord, getWorkers, ownedProject, previousRecord, toRecordData } from "@/lib/data";
 import { db } from "@/lib/db";
-import { AUTHORITY_ROLES, cleanWorkers, isDate, parseTemp, WEATHER, type RecordData, type TemplatePayload } from "@/lib/diary";
-import { PROJECT_FIELDS } from "@/lib/project-fields";
-import { authorityRecords, dailyRecords, photos, projects, recordAddenda, recordWorkers, templates } from "@/lib/schema";
+import { cleanWorkers, isDate, parseTemp, WEATHER, type RecordData, type TemplatePayload } from "@/lib/diary";
+import { DEFAULT_DIARY_TYPE, diaryType, isDiaryType } from "@/lib/diary-types";
+import { authorityRecords, dailyRecords, paidInterest, photos, projects, recordAddenda, recordWorkers, templates } from "@/lib/schema";
 import { photoKey, uploadUrl } from "@/lib/storage";
 
 // Server actions. Každá si ověří přihlášení a vlastnictví stavby (ownedProject → 404 u cizí).
 
-type ProjectValues = Omit<typeof projects.$inferInsert, "userId" | "id" | "createdAt">;
+type ProjectValues = Partial<Omit<typeof projects.$inferInsert, "userId" | "id" | "createdAt">>;
 
-function projectValues(form: FormData): ProjectValues {
+const EMPTY_PROJECT = {
+  name: "",
+  location: "",
+  investor: "",
+  contractor: "",
+  siteManager: "",
+  designer: "",
+  supervisor: "",
+  authorSupervisor: "",
+  safetyCoordinator: "",
+  permitNumber: "",
+};
+
+/** Hodnoty identifikačního listu – jen pole, která typ deníku má (ostatní zůstanou beze změny). */
+function projectValues(form: FormData, typeId: string): ProjectValues {
   const values: Record<string, string | null> = {};
-  for (const field of PROJECT_FIELDS) {
+  for (const field of diaryType(typeId).projectFields) {
     const value = String(form.get(field.key) ?? "").trim();
     values[field.key] = field.type === "date" ? (isDate(value) ? value : null) : value;
   }
-  return values as unknown as ProjectValues;
+  return values as ProjectValues;
 }
 
 export async function createProject(form: FormData) {
   const user = await requireUser();
+  const requested = String(form.get("diaryType") ?? "");
+  const type = isDiaryType(requested) ? requested : DEFAULT_DIARY_TYPE;
   const [project] = await db()
     .insert(projects)
-    .values({ ...projectValues(form), userId: user.id })
+    .values({ ...EMPTY_PROJECT, ...projectValues(form, type), diaryType: type, userId: user.id })
     .returning();
   redirect(`/stavby/${project.id}`);
 }
 
 export async function updateProject(projectId: string, form: FormData) {
   const { project } = await ownedProject(projectId);
-  await db().update(projects).set(projectValues(form)).where(eq(projects.id, project.id));
+  await db().update(projects).set(projectValues(form, project.diaryType)).where(eq(projects.id, project.id));
   revalidatePath(`/stavby/${project.id}`);
   redirect(`/stavby/${project.id}`);
 }
@@ -153,7 +170,26 @@ export async function addAuthorityRecord(projectId: string, form: FormData) {
   const role = String(form.get("role") ?? "");
   const person = String(form.get("person") ?? "").trim();
   const text = String(form.get("text") ?? "").trim();
-  if (!isDate(date) || !(AUTHORITY_ROLES as readonly string[]).includes(role) || !person || !text) return;
+  if (!isDate(date) || !diaryType(project.diaryType).authorityRoles.includes(role) || !person || !text) return;
   await db().insert(authorityRecords).values({ projectId: project.id, date, role, person, text });
   revalidatePath(`/stavby/${project.id}/opravnene-osoby`);
+}
+
+/** Zájem o placenou verzi (fake door): jen uloží zájem, nic se neplatí. */
+export async function registerPaidInterest(_state: { done: boolean }, form: FormData) {
+  const user = await currentUser();
+  const str = (key: string, max: number) => String(form.get(key) ?? "").trim().slice(0, max) || null;
+  const type = str("diaryType", 40);
+  await db()
+    .insert(paidInterest)
+    .values({
+      event: "zajem",
+      source: str("source", 40),
+      diaryType: type,
+      email: str("email", 200) ?? user?.email ?? null,
+      note: str("note", 2000),
+      userId: user?.id ?? null,
+      od: decodeURIComponent((await cookies()).get("od")?.value ?? "").slice(0, 100) || null,
+    });
+  return { done: true };
 }

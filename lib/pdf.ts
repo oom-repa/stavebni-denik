@@ -4,7 +4,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { diaryForExport, Project } from "@/lib/data";
 import { formatDate, weekdayName } from "@/lib/diary";
-import { PROJECT_FIELDS } from "@/lib/project-fields";
+import { diaryType, tempsSummary } from "@/lib/diary-types";
 import { wrapText } from "@/lib/wrap";
 
 // Tiskové PDF deníku: identifikační list, záznamy chronologicky (vč. dodatků a záznamů
@@ -76,17 +76,18 @@ export async function buildDiaryPdf(
   const fontDir = path.join(process.cwd(), "fonts");
   const font = await pdf.embedFont(await readFile(path.join(fontDir, "LiberationSans-Regular.ttf")), { subset: true });
   const bold = await pdf.embedFont(await readFile(path.join(fontDir, "LiberationSans-Bold.ttf")), { subset: true });
-  pdf.setTitle(`Stavební deník – ${project.name}`);
+  const type = diaryType(project.diaryType);
+  pdf.setTitle(`${type.name} – ${project.name}`);
   const w = new Writer(pdf, font, bold);
 
   // Identifikační list
-  w.text("STAVEBNÍ DENÍK", { size: 22, bold: true });
+  w.text(type.pdfTitle, { size: 22, bold: true });
   w.text(project.name, { size: 16 });
   w.text(`Období ${formatDate(from)} – ${formatDate(to)}`, { color: GREY });
   w.gap(16);
-  w.text("Identifikační list stavby", { size: 14, bold: true });
+  w.text(type.unit.identification, { size: 14, bold: true });
   w.rule();
-  for (const f of PROJECT_FIELDS) {
+  for (const f of type.projectFields) {
     const value = project[f.key];
     w.text(`${f.label}: ${value ? (f.type === "date" ? formatDate(String(value)) : String(value)) : "–"}`, { size: 11 });
   }
@@ -121,17 +122,12 @@ export async function buildDiaryPdf(
         record.status === "closed" ? `Uzavřeno ${prague(record.closedAt!)}` : "Neuzavřený záznam",
         { size: 9, color: GREY },
       );
-      w.text(
-        `Počasí: ${record.weather ?? "–"}, teplota ráno ${temp(record.tempAm)} °C, odpoledne ${temp(record.tempPm)} °C`,
-      );
-      w.text(`Pracovníci: ${record.workers.map((x) => `${x.profession} ${x.count}×`).join(", ") || "–"}`);
-      for (const [label, text] of [
-        ["Provedené práce", record.worksText],
-        ["Dodávky materiálu", record.materialsText],
-        ["Stroje a mechanizace", record.machinesText],
-        ["Zkoušky a kontroly", record.testsText],
-        ["Mimořádné události", record.incidentsText],
-      ]) {
+      const temps = tempsSummary(type, temp(record.tempAm), temp(record.tempPm));
+      if (type.weather) w.text(`Počasí: ${record.weather ?? "–"}${temps ? `, ${temps}` : ""}`);
+      else if (temps) w.text(`Teploty: ${temps}`);
+      w.text(`${type.workers.title}: ${record.workers.map((x) => `${x.profession} ${x.count}×`).join(", ") || "–"}`);
+      for (const { label, key } of type.texts) {
+        const text = record[key];
         if (!text) continue;
         w.text(label, { bold: true });
         w.text(text, { indent: 10 });

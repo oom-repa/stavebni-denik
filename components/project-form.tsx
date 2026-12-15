@@ -1,11 +1,22 @@
 import type { Project } from "@/lib/data";
-import { PROJECT_FIELDS } from "@/lib/project-fields";
+import type { DiaryType } from "@/lib/diary-types";
 
-/** Identifikační list stavby – formulář pro založení i úpravu. */
-export function ProjectForm({ action, project, submit }: { action: (form: FormData) => Promise<void>; project?: Project; submit: string }) {
+/** Identifikační list deníku (pole podle typu deníku) – formulář pro založení i úpravu. */
+export function ProjectForm({
+  action,
+  project,
+  type,
+  submit,
+}: {
+  action: (form: FormData) => Promise<void>;
+  project?: Project;
+  type: DiaryType;
+  submit: string;
+}) {
   return (
     <form action={action} className="card space-y-3">
-      {PROJECT_FIELDS.map((f) => (
+      <input type="hidden" name="diaryType" value={type.id} />
+      {type.projectFields.map((f) => (
         <label key={f.key} className="block">
           <span className="label">{f.label}</span>
           <input

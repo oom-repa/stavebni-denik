@@ -8,22 +8,13 @@ import {
   appendText,
   formatDate,
   prefill,
-  PROFESSIONS,
   WEATHER,
   type RecordData,
   type TemplatePayload,
 } from "@/lib/diary";
+import type { DiaryType } from "@/lib/diary-types";
 
 type Template = { id: string; name: string; payload: TemplatePayload };
-type TextField = "worksText" | "materialsText" | "machinesText" | "testsText" | "incidentsText";
-
-const TEXT_FIELDS: { key: TextField; label: string; placeholder: string }[] = [
-  { key: "worksText", label: "Provedené práce", placeholder: "Co se dnes udělalo…" },
-  { key: "materialsText", label: "Dodávky materiálu", placeholder: "Např. beton C25/30 – 8 m³" },
-  { key: "machinesText", label: "Stroje a mechanizace", placeholder: "Např. autojeřáb, bagr" },
-  { key: "testsText", label: "Zkoušky a kontroly", placeholder: "Např. tlaková zkouška vody" },
-  { key: "incidentsText", label: "Mimořádné události", placeholder: "Úrazy, škody, přerušení prací…" },
-];
 
 // Koncept se ukládá do localStorage při každé změně, ať výpadek signálu nezahodí rozepsaný zápis.
 const draftKey = (projectId: string, date: string) => `denik:${projectId}:${date}`;
@@ -39,7 +30,9 @@ export function RecordEditor({
   date,
   initial,
   templates: initialTemplates,
+  type,
 }: {
+  type: DiaryType;
   projectId: string;
   date: string;
   initial: RecordData;
@@ -175,7 +168,10 @@ export function RecordEditor({
         )}
       </section>
 
+      {(type.weather || type.temps) && (
       <section className="card space-y-3">
+        {type.weather && (
+        <>
         <h2 className="font-semibold">Počasí</h2>
         <div className="flex flex-wrap gap-2">
           {WEATHER.map((w) => (
@@ -192,9 +188,12 @@ export function RecordEditor({
             </label>
           ))}
         </div>
+        </>
+        )}
+        {type.temps && (
         <div className="grid grid-cols-2 gap-3">
           <label>
-            <span className="label">Teplota ráno (°C)</span>
+            <span className="label">{type.temps.am}</span>
             <input
               name="tempAm"
               inputMode="decimal"
@@ -204,7 +203,7 @@ export function RecordEditor({
             />
           </label>
           <label>
-            <span className="label">Odpoledne (°C)</span>
+            <span className="label">{type.temps.pm}</span>
             <input
               name="tempPm"
               inputMode="decimal"
@@ -214,12 +213,14 @@ export function RecordEditor({
             />
           </label>
         </div>
+        )}
       </section>
+      )}
 
       <section className="card space-y-2">
-        <h2 className="font-semibold">Pracovníci</h2>
+        <h2 className="font-semibold">{type.workers.title}</h2>
         <datalist id="professions">
-          {PROFESSIONS.map((p) => (
+          {type.workers.suggestions.map((p) => (
             <option key={p} value={p} />
           ))}
         </datalist>
@@ -257,7 +258,7 @@ export function RecordEditor({
         </button>
       </section>
 
-      {TEXT_FIELDS.map((f) => (
+      {type.texts.map((f) => (
         <section key={f.key} className="card space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold">{f.label}</h2>
@@ -280,7 +281,7 @@ export function RecordEditor({
       ))}
 
       <button type="button" className="text-sm text-slate-600 underline" onClick={storeTemplate}>
-        Uložit pracovníky a práce jako šablonu
+        Uložit {type.workers.title.toLowerCase()} a texty jako šablonu
       </button>
 
       <div className="sticky bottom-0 -mx-4 space-y-2 border-t border-slate-200 bg-stone-100/95 px-4 py-3 backdrop-blur">

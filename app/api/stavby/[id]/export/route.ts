@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   return new Response(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="stavebni-denik-${from}-${to}.pdf"`,
+      "Content-Disposition": `attachment; filename="${project.diaryType}-denik-${from}-${to}.pdf"`,
     },
   });
 }

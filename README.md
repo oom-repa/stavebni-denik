@@ -54,7 +54,9 @@ Stavbyvedoucí, který zapisuje z mobilu přímo na stavbě. Platit má firma; c
 
 ## Struktura
 
-- `app/page.tsx` – moje stavby; `app/stavby/nova`, `app/stavby/[id]/upravit` – identifikační list
+- `lib/diary-types.ts` – typy deníků: stavební a sanitační (HACCP). Typ se vybírá při zakládání (`app/stavby/nova?typ=…`) a řídí pole identifikačního listu, denního záznamu i PDF; data jdou do stejných sloupců (`projects.diary_type`). Další typ = další položka, bez změny databáze.
+- `app/placena-verze` – test ochoty platit (fake door, bez cen): co je zdarma a co v placené verzi, formulář „Chci placenou verzi“. Zobrazení stránky i odeslaný zájem (typ deníku, e-mail, poznámka, odkud přišel) se ukládají do tabulky `paid_interest`; odkazy z hlavičky a z přehledu deníků.
+- `app/page.tsx` – moje deníky; `app/stavby/nova`, `app/stavby/[id]/upravit` – identifikační list
 - `app/stavby/[id]` – kalendář (nezapsané pracovní dny červeně), seznam dnů se stavem, hledání, export
 - `app/stavby/[id]/den/[date]` – denní záznam: `components/record-editor.tsx` (koncept v localStorage, šablony, kopie včerejška, diktát), fotky, po uzavření jen dodatky
 - `app/stavby/[id]/opravnene-osoby` – záznamy TDS, autorského dozoru, BOZP a stavebního úřadu

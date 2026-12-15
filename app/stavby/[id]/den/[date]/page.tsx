@@ -10,6 +10,7 @@ import { RecordEditor } from "@/components/record-editor";
 import { getAddenda, getCloseDayAnswer, getPhotos, getRecord, getWorkers, ownedProject, toRecordData } from "@/lib/data";
 import { db } from "@/lib/db";
 import { addDays, EMPTY_RECORD, formatDate, isDate, weekdayName } from "@/lib/diary";
+import { diaryType, tempsSummary, type DiaryType } from "@/lib/diary-types";
 import { formatDuration } from "@/lib/feedback";
 import { templates } from "@/lib/schema";
 import { downloadUrl } from "@/lib/storage";
@@ -32,6 +33,7 @@ export default async function DayPage({
   const photoUrls = await Promise.all(photoRows.map((p) => downloadUrl(p.storagePath)));
   const closed = record?.status === "closed";
   const base = `/stavby/${project.id}`;
+  const type = diaryType(project.diaryType);
 
   return (
     <div className="space-y-4">
@@ -67,9 +69,10 @@ export default async function DayPage({
       {closed && justClosed && !answer && <CloseDayQuestion recordId={record.id} entrySeconds={record.entrySeconds} />}
 
       {closed ? (
-        <ClosedRecord data={toRecordData(record, workers)} entrySeconds={record.entrySeconds} answer={answer} />
+        <ClosedRecord type={type} data={toRecordData(record, workers)} entrySeconds={record.entrySeconds} answer={answer} />
       ) : (
         <RecordEditor
+          type={type}
           projectId={project.id}
           date={date}
           initial={record ? toRecordData(record, workers) : EMPTY_RECORD}
@@ -105,28 +108,32 @@ export default async function DayPage({
 }
 
 function ClosedRecord({
+  type,
   data,
   entrySeconds,
   answer,
 }: {
+  type: DiaryType;
   data: ReturnType<typeof toRecordData>;
   entrySeconds: number | null;
   answer: { thumbsUp: boolean | null; text: string | null } | null;
 }) {
-  const rows: [string, string][] = [
-    ["Provedené práce", data.worksText],
-    ["Dodávky materiálu", data.materialsText],
-    ["Stroje a mechanizace", data.machinesText],
-    ["Zkoušky a kontroly", data.testsText],
-    ["Mimořádné události", data.incidentsText],
-  ];
+  const rows: [string, string][] = type.texts.map((f) => [f.label, data[f.key]]);
   return (
     <section className="card space-y-3 bg-slate-50">
+      {type.weather ? (
+        <p>
+          <b>Počasí:</b> {data.weather || "–"}, {tempsSummary(type, data.tempAm, data.tempPm)}
+        </p>
+      ) : (
+        type.temps && (
+          <p>
+            <b>Teploty:</b> {tempsSummary(type, data.tempAm, data.tempPm)}
+          </p>
+        )
+      )}
       <p>
-        <b>Počasí:</b> {data.weather || "–"}, ráno {data.tempAm || "–"} °C, odpoledne {data.tempPm || "–"} °C
-      </p>
-      <p>
-        <b>Pracovníci:</b> {data.workers.map((w) => `${w.profession} ${w.count}×`).join(", ") || "–"}
+        <b>{type.workers.title}:</b> {data.workers.map((w) => `${w.profession} ${w.count}×`).join(", ") || "–"}
       </p>
       {rows.map(([label, text]) => (
         <div key={label}>
@@ -139,7 +146,7 @@ function ClosedRecord({
           {entrySeconds != null && <>⏱ Zápis trval {formatDuration(entrySeconds)}. </>}
           {answer && (
             <>
-              Hodnocení stavbyvedoucího: {answer.thumbsUp === true ? "👍" : answer.thumbsUp === false ? "👎" : ""}{" "}
+              Hodnocení zapisujícího: {answer.thumbsUp === true ? "👍" : answer.thumbsUp === false ? "👎" : ""}{" "}
               {answer.text}
             </>
           )}
