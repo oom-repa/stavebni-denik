@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RegenerateDemo } from "@/components/regenerate-demo";
+import { currentUser } from "@/lib/auth";
 import { DEMO_ACCOUNTS } from "@/lib/demo-accounts";
 
 export const metadata: Metadata = { title: "O tomto demu – Stavební deník" };
@@ -37,6 +38,7 @@ const STEPS = [
 ];
 
 export default async function AboutDemoPage({ searchParams }: { searchParams: Promise<{ obnoveno?: string }> }) {
+  const user = await currentUser().catch(() => null);
   const regenerated = (await searchParams).obnoveno === "1";
   return (
     <article className="space-y-5">
@@ -104,7 +106,16 @@ export default async function AboutDemoPage({ searchParams }: { searchParams: Pr
         <p className="text-slate-600">
           Smaže všechno, co se v demu zapsalo, a nahraje výchozí ukázku pro všechny role s daty k dnešku.
         </p>
-        <RegenerateDemo />
+        {user ? (
+          <RegenerateDemo />
+        ) : (
+          <p>
+            <Link href="/auth/sign-in" className="underline">
+              Přihlaste se
+            </Link>{" "}
+            (stačí demo účet) a tlačítko se tu objeví.
+          </p>
+        )}
       </section>
     </article>
   );

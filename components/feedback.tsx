@@ -29,16 +29,18 @@ type Payload = {
   recordId?: string;
 };
 
-async function sendFeedback(payload: Payload) {
+const SEND_ERROR = "Odeslání se nepovedlo, zkuste to prosím znovu.";
+
+async function sendFeedback(payload: Payload): Promise<string | null> {
   try {
     const res = await fetch("/api/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...payload, context: context() }),
     });
-    return res.ok;
+    return res.ok ? null : ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? SEND_ERROR;
   } catch {
-    return false;
+    return SEND_ERROR;
   }
 }
 
@@ -76,13 +78,15 @@ export function FeedbackButton() {
   const [text, setText] = useState("");
   const [who, setWho] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [error, setError] = useState("");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setState("sending");
-    const ok = await sendFeedback({ kind, text, who });
-    setState(ok ? "sent" : "error");
-    if (ok) setText("");
+    const failed = await sendFeedback({ kind, text, who });
+    setError(failed ?? "");
+    setState(failed ? "error" : "sent");
+    if (!failed) setText("");
   }
 
   return (
@@ -132,7 +136,7 @@ export function FeedbackButton() {
                 <p className="text-xs text-slate-500">
                   Přiložíme adresu stránky, prohlížeč a případnou chybu. Obsah deníku nikdy.
                 </p>
-                {state === "error" && <p className="text-sm text-red-700">Odeslání se nepovedlo, zkuste to prosím znovu.</p>}
+                {state === "error" && <p className="text-sm text-red-700">{error}</p>}
                 <button className="btn-primary w-full" disabled={state === "sending" || !text.trim()}>
                   {state === "sending" ? "Odesílám…" : "Odeslat"}
                 </button>
@@ -165,12 +169,14 @@ function QuestionCard({
   const [thumbsUp, setThumbsUp] = useState<boolean | null>(null);
   const [text, setText] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [error, setError] = useState("");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setState("sending");
-    const ok = await sendFeedback({ kind: "otazka", questionId: id, question, thumbsUp: thumbsUp ?? undefined, text, recordId });
-    setState(ok ? "sent" : "error");
+    const failed = await sendFeedback({ kind: "otazka", questionId: id, question, thumbsUp: thumbsUp ?? undefined, text, recordId });
+    setError(failed ?? "");
+    setState(failed ? "error" : "sent");
   }
 
   return (
@@ -212,7 +218,7 @@ function QuestionCard({
             />
             <DictateButton onText={(t) => setText((prev) => appendText(prev, t))} />
           </div>
-          {state === "error" && <p className="text-sm text-red-700">Odeslání se nepovedlo, zkuste to prosím znovu.</p>}
+          {state === "error" && <p className="text-sm text-red-700">{error}</p>}
           <button className="btn-primary w-full" disabled={state === "sending" || (thumbsUp === null && !text.trim())}>
             {state === "sending" ? "Odesílám…" : "Odeslat"}
           </button>
