@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { demoAccountByEmail } from "@/lib/demo-accounts";
 import { APP_LABEL, buildIssue, DEFAULT_FEEDBACK_REPO, normalizeFeedback, type Feedback, type FeedbackMeta } from "@/lib/feedback";
 import { dailyRecords, feedback as feedbackTable, projects } from "@/lib/schema";
+import { GITHUB_TIMEOUT_MS, takeFeedbackSlot } from "@/lib/feedback-limit";
 
 /**
  * Přijme zpětnou vazbu (i od nepřihlášených): uloží ji do tabulky feedback a s FEEDBACK_GITHUB_TOKEN
@@ -15,6 +16,8 @@ export async function POST(request: Request) {
   if (!input) return Response.json({ ok: false }, { status: 400 });
 
   const user = await currentUser().catch(() => null);
+  const limited = await takeFeedbackSlot(db(), request.headers, user?.id);
+  if (limited) return Response.json({ ok: false, error: limited }, { status: 429 });
   const od = (await cookies()).get("od")?.value;
 
   // Odpověď po uzavření dne: den musí patřit přihlášenému uživateli; přiloží se změřená doba zápisu.
@@ -60,6 +63,7 @@ async function createIssue(f: Feedback, meta: FeedbackMeta) {
   const post = (labels: string[]) =>
     fetch(`https://api.github.com/repos/${repo}/issues`, {
       method: "POST",
+      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
