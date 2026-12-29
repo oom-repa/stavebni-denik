@@ -1,5 +1,7 @@
 # Stavební deník
 
+**Běží na:** https://stavebni-denik-sandy.vercel.app
+
 Elektronický stavební deník pro stavbyvedoucí (zákon 283/2021 Sb., vyhláška 131/2024 Sb., příloha 12): denní zápis z mobilu za 2 minuty se šablonami, kopií včerejška, diktátem a fotkami; uzavírání dnů s dodatky, záznamy oprávněných osob, kalendář děr, hledání a export do PDF.
 
 **Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, mobile-first PWA. Neon Postgres + Drizzle (jen query builder), Neon Auth (e-mail + heslo), Neon Object Storage (fotky, privátní bucket, presigned URL). Diktát přes Web Speech API prohlížeče (cs-CZ). PDF přes `pdf-lib` na serveru. Hosting Vercel (`fra1`).
